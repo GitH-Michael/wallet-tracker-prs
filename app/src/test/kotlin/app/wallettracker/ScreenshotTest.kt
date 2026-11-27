@@ -1,0 +1,720 @@
+package app.wallettracker
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import app.wallettracker.data.Person
+import app.wallettracker.data.Debt
+import app.wallettracker.data.DebtDirection
+import app.wallettracker.data.HomeSection
+import app.wallettracker.ui.screens.DebtsScreen
+import app.wallettracker.ui.screens.SplitDialog
+import app.wallettracker.ui.screens.DebtEditScreen
+import app.wallettracker.ui.screens.PeopleScreen
+import app.wallettracker.ui.screens.HomeSettingsScreen
+import app.wallettracker.data.Platform
+import app.wallettracker.data.LinkKind
+import app.wallettracker.ui.SubcategoryDialog
+import app.wallettracker.ui.rememberNamesState
+import app.wallettracker.ui.NameTranslation
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.onAllNodesWithText
+import app.wallettracker.ui.DoneScreen
+import app.wallettracker.ui.Celebration
+import app.wallettracker.ui.screens.EntrySettingsScreen
+import app.wallettracker.ui.screens.GoalsScreen
+import app.wallettracker.ui.screens.GoalEditScreen
+import app.wallettracker.data.Goal
+import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
+import app.wallettracker.data.Account
+import app.wallettracker.data.AccountType
+import app.wallettracker.data.AppData
+import app.wallettracker.data.Budget
+import app.wallettracker.data.Frequency
+import app.wallettracker.data.Rate
+import app.wallettracker.data.Recurring
+import app.wallettracker.data.SplitPart
+import app.wallettracker.data.AppTheme
+import app.wallettracker.data.TxKind
+import app.wallettracker.data.Txn
+import app.wallettracker.ui.AppNav
+import app.wallettracker.ui.AppViewModel
+import app.wallettracker.ui.BudgetMode
+import app.wallettracker.ui.DraftAccount
+import app.wallettracker.ui.LockScreen
+import app.wallettracker.ui.screens.BudgetScreen
+import app.wallettracker.ui.screens.ChartsScreen
+import app.wallettracker.ui.screens.CurrenciesScreen
+import app.wallettracker.ui.screens.EditTransactionScreen
+import app.wallettracker.ui.screens.MonthlySummaryScreen
+import androidx.compose.ui.test.hasSetTextAction
+import app.wallettracker.ui.screens.OnboardingScreen
+import app.wallettracker.ui.screens.RecurringScreen
+import app.wallettracker.ui.screens.SettingsNav
+import app.wallettracker.data.InboxItem
+import app.wallettracker.ui.TxDetailsContent
+import app.wallettracker.data.InboxType
+import app.wallettracker.ui.screens.SettingsScreen
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import app.wallettracker.domain.TxFilter
+import app.wallettracker.data.statements.BankStatements
+import app.wallettracker.data.statements.StatementFile
+import app.wallettracker.ui.screens.ColumnsContent
+import app.wallettracker.ui.screens.GuideScreen
+import app.wallettracker.domain.FEES_ID
+import app.wallettracker.ui.screens.FilterContent
+import app.wallettracker.ui.screens.DebtPickerList
+import app.wallettracker.ui.screens.CategoriesScreen
+import app.wallettracker.ui.screens.TransactionsScreen
+import app.wallettracker.ui.theme.WalletTheme
+import app.wallettracker.ui.theme.neonStyle
+import androidx.compose.ui.graphics.Color
+import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+
+/**
+ * Renders the main screens with sample data into app/build/screenshots,
+ * so the UI can be reviewed without a phone.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "it-rIT-w400dp-h880dp-xxhdpi")
+class ScreenshotTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private lateinit var app: WalletApp
+    private lateinit var vm: AppViewModel
+
+    @Before
+    fun setUp() {
+        app = ApplicationProvider.getApplicationContext()
+        runBlocking { withTimeout(20_000) { app.repo.data.first { it.loaded && it.accounts.isNotEmpty() } } }
+    }
+
+    private fun withSampleData() {
+        val base = app.repo.data.value
+        val cat = { key: String -> base.categories.first { it.key == key }.id }
+        val (bank, card, cash) = base.accounts.map { it.id }
+        val brl = 100L
+        val today = LocalDate.now()
+        val t0 = today.toEpochDay()
+        var id = 0L
+        fun tx(daysAgo: Int, kind: TxKind, amount: Long, category: String? = null, account: Long? = null, note: String = "",
+               to: Long? = null, fee: Long = 0, splits: List<SplitPart> = emptyList(), amountIn: Long? = null, place: String = "") =
+            Txn(++id, kind, t0 - daysAgo, amount, category?.let(cat), account, to, amountIn, fee, note, 1_000L + id, splits).copy(place = place)
+
+        val txns = listOf(
+            tx(0, TxKind.EXPENSE, 1_975, "food", card, "Pranzo fuori", place = "Trattoria da Mario"),
+            tx(0, TxKind.EXPENSE, 8_590, "groceries", brl, "Mercado", place = "Café Açúcar"),
+            tx(1, TxKind.EXPENSE, 6_420, "groceries", card, "Supermercato", place = "Lidl Centro"),
+            tx(1, TxKind.INCOME, 8_000, "side_work", bank, "Lavoretto"),
+            tx(2, TxKind.TRANSFER, 10_000, account = bank, to = cash, fee = 200, note = "Prelievo"),
+            tx(3, TxKind.EXPENSE, 4_500, "leisure", null, "Concerto", splits = listOf(SplitPart(card, 3_000), SplitPart(cash, 1_500))),
+            tx(4, TxKind.EXPENSE, 1_299, "subscriptions", card, "Musica"),
+            tx(6, TxKind.EXPENSE, 2_380, "food", cash, "Pizzeria", place = "Pizzeria Da Michele"),
+            tx(8, TxKind.EXPENSE, 7_990, "clothing", card, "Scarpe", place = "Zalando"),
+            tx(9, TxKind.TRANSFER, 20_000, account = bank, to = brl, amountIn = 124_000, note = "Cambio"),
+            tx(11, TxKind.EXPENSE, 55_000, "rent", bank, "Affitto"),
+            tx(12, TxKind.EXPENSE, 4_870, "bills", bank, "Luce"),
+            tx(14, TxKind.INCOME, 140_000, "salary", bank, "Stipendio"),
+        ).sortedWith(compareByDescending<Txn> { it.date }.thenByDescending { it.createdAt })
+        val accounts = base.accounts.mapIndexed { i, a -> a.copy(startBalance = listOf(65_000L, 12_000L, 4_000L)[i], foreignFeePct = if (i == 1) 1.0 else 0.0) } +
+            Account(id = brl, name = "Conto estero", currency = "BRL", startBalance = 200_000, color = 0xFF43A047.toInt(), sort = 3, type = AccountType.BANK)
+        val firstNext = today.plusMonths(1).withDayOfMonth(1).toEpochDay()
+        val recurring = listOf(
+            Recurring(1, TxKind.EXPENSE, 55_000, cat("rent"), bank, note = "Affitto", frequency = Frequency.MONTHLY, startDate = firstNext, nextDate = firstNext),
+            Recurring(2, TxKind.EXPENSE, 1_299, cat("subscriptions"), card, note = "Musica", frequency = Frequency.MONTHLY, startDate = t0 + 5, nextDate = t0 + 5),
+        )
+        val budgets = listOf(Budget(null, 90_000), Budget(cat("food"), 6_000), Budget(cat("leisure"), 5_000))
+        // Paid through PayPal; and the bank's 1% fee on a card payment, linked to it.
+        val platforms = listOf(Platform(1, "PayPal", 0), Platform(2, "Wise", 1))
+        val withLinks = txns.map { t -> if (t.note == "Musica") t.copy(viaId = 1) else t } +
+            Txn(++id, TxKind.EXPENSE, t0 - 1, 64, null, card, note = "", createdAt = 999L, linkedTo = txns.first { it.note == "Supermercato" }.id, link = LinkKind.FEE)
+        val data = AppData(
+            accounts, base.categories, withLinks.sortedWith(compareByDescending<Txn> { it.date }.thenByDescending { it.createdAt }), mainCurrency = "EUR",
+            rates = mapOf("BRL" to Rate("BRL", 6.2, System.currentTimeMillis())),
+            budgets = budgets, recurring = recurring, loaded = true, platforms = platforms,
+            // Credits and debts: Anna is late with the share, Bruno has until next month, I owe Sofia a dinner.
+            people = listOf(
+                Person(1, "Anna", phone = "+39 333 000 0000"), Person(2, "Bruno"),
+                Person(3, "Sofia", email = "sofia@example.org"),
+            ),
+            debts = listOf(
+                Debt(1, 1, DebtDirection.OWED_TO_ME, 9_000, "BRL", "Casa vacanze", dueDate = t0 - 2),
+                Debt(2, 2, DebtDirection.OWED_TO_ME, 9_000, "BRL", "Casa vacanze", dueDate = t0 + 10),
+                Debt(3, 3, DebtDirection.I_OWE, 2_500, "EUR", "Cena da Mario"),
+            ),
+            subcategories = base.subcategories,
+        )
+        runBlocking { app.repo.replaceAll(data) }
+        app.prefs.setOnboarded(true)
+        app.prefs.tourDone = true // the quick tour has its own screenshots
+        vm = AppViewModel(app)
+    }
+
+    private fun shot(name: String, theme: AppTheme = AppTheme.LIME, privacy: Boolean = false, content: @Composable () -> Unit) {
+        compose.setContent {
+            WalletTheme(theme, followPhone = false, privacy = privacy) {
+                Surface(color = MaterialTheme.colorScheme.background) { content() }
+            }
+        }
+        capture(name)
+    }
+
+    private fun capture(name: String) {
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/screenshots/$name.png")
+    }
+
+    @Test
+    fun home_dark() {
+        withSampleData()
+        shot("01_home_dark") { AppNav(vm) }
+    }
+
+    /** "Da gestire" with items waiting: orange "?" with the count on its outer corner. */
+    @Test
+    fun home_inbox() = homeWithInbox(12, "16_home_inbox")
+
+    /** "99+" must not reach the gear; spacing stays the same. */
+    @Test
+    fun home_inbox_many() = homeWithInbox(120, "16_home_inbox_99")
+
+    private fun homeWithInbox(n: Int, name: String) {
+        withSampleData()
+        runBlocking {
+            val d = app.repo.data.value
+            app.repo.replaceAll(d.copy(inbox = List(n) { i ->
+                InboxItem(
+                    id = i + 1L, type = InboxType.IMPORT_LINE, accountId = d.accounts.first().id,
+                    date = LocalDate.now().toEpochDay(), amount = -1_000, description = "Test",
+                )
+            }))
+        }
+        vm = AppViewModel(app)
+        shot(name) { AppNav(vm) }
+    }
+
+    /** Read-only details of an entry (the panel's content, without the sheet window). */
+    @Test
+    fun entry_details() {
+        withSampleData()
+        val d = app.repo.data.value
+        shot("17_entry_details") { TxDetailsContent(d.transactions.first(), d, onEdit = {}) }
+    }
+
+    @Test
+    fun home_light() {
+        withSampleData()
+        shot("02_home_minimal", AppTheme.MINIMAL) { AppNav(vm) }
+    }
+
+    @Test
+    fun home_ember() {
+        withSampleData()
+        shot("02_home_ember", AppTheme.EMBER) { AppNav(vm) }
+    }
+
+    @Test
+    fun home_glass() {
+        withSampleData()
+        shot("02_home_glass", AppTheme.GLASS) { AppNav(vm) }
+    }
+
+    @Test
+    fun home_neon() {
+        withSampleData()
+        shot("02_home_neon", AppTheme.NEON) { AppNav(vm) }
+    }
+
+    @Test
+    fun charts_neon() {
+        withSampleData()
+        shot("06_charts_neon", AppTheme.NEON) { ChartsScreen(vm, {}) }
+    }
+
+    /** A big expense pushes the total below zero: the balance must turn red. */
+    @Test
+    fun home_negative_balance() {
+        withSampleData()
+        val before = app.repo.data.value.transactions.size
+        val bank = app.repo.data.value.accounts.first().id
+        app.repo.saveTxn(Txn(kind = TxKind.EXPENSE, date = LocalDate.now().toEpochDay(), amount = 300_000, accountId = bank, categoryId = app.repo.data.value.categories.first().id, note = "Test"))
+        runBlocking { withTimeout(10_000) { app.repo.data.first { it.transactions.size > before } } }
+        shot("02_home_negative", AppTheme.EMBER) { AppNav(vm) }
+    }
+
+    /** A long amount must stay fully visible and centred. */
+    @Test
+    fun add_long_amount() {
+        withSampleData()
+        shot("13_add_long_amount") { EditTransactionScreen(vm, 0, TxKind.EXPENSE, {}) }
+        compose.onAllNodes(hasSetTextAction())[0].performTextInput("1234567,89")
+        capture("13_add_long_amount")
+    }
+
+    /** Backup section with a folder chosen: the big "Back up now" button. */
+    @Test
+    fun settings_backup() {
+        withSampleData()
+        app.prefs.setBackupUri("content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FWallet%20Tracker%2FBackups")
+        app.prefs.setLastBackup(System.currentTimeMillis())
+        val noop = {}
+        shot("15_settings") {
+            SettingsScreen(vm, SettingsNav(noop, noop, noop, noop, noop, noop, noop, noop))
+        }
+        compose.onNodeWithText("Fai il backup ora").performScrollTo()
+        capture("14_settings_backup")
+    }
+
+    /** Settings → Data → Movimenti: entry size and reminders (on, so the choices show). */
+    @Test
+    fun entry_settings() {
+        withSampleData()
+        app.prefs.setRemindersOn(true)
+        shot("15b_entry_settings") { EntrySettingsScreen(vm) {} }
+    }
+
+    /** Savings goals: one by hand with a deadline, one following an account, one reached. */
+    @Test
+    fun goals() {
+        withGoals()
+        shot("18_goals") { GoalsScreen(vm, {}, {}) }
+    }
+
+    @Test
+    fun goal_edit() {
+        withGoals()
+        shot("19_goal_edit") { GoalEditScreen(vm, 1, {}) }
+    }
+
+    @Test
+    fun home_goals() {
+        withGoals()
+        shot("20_home_goals") { AppNav(vm) }
+        compose.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToNode(androidx.compose.ui.test.hasText("Obiettivi di risparmio"))
+        capture("20_home_goals")
+    }
+
+    private fun withGoals() {
+        withSampleData()
+        val d = app.repo.data.value
+        val brl = d.accounts.first { it.currency == "BRL" }
+        val inSix = LocalDate.now().plusMonths(6).toEpochDay()
+        val goals = listOf(
+            Goal(1, "Cuffie nuove", 30_000, "EUR", saved = 12_000, deadline = inSix, color = 0xFF8E24AA.toInt(), sort = 0),
+            Goal(2, "Viaggio in Brasile", 500_000, "BRL", accountId = brl.id, color = 0xFF43A047.toInt(), sort = 1),
+            Goal(3, "Console DJ", 20_000, "EUR", saved = 20_000, color = 0xFFFB8C00.toInt(), sort = 2),
+        )
+        runBlocking { app.repo.replaceAll(d.copy(goals = goals)) }
+        vm = AppViewModel(app)
+    }
+
+    @Test
+    fun entries() {
+        withSampleData()
+        shot("03_entries") { TransactionsScreen(vm, {}, {}) }
+    }
+
+    @Test
+    fun add_expense() {
+        withSampleData()
+        shot("04_add_expense") { EditTransactionScreen(vm, 0, TxKind.EXPENSE, {}) }
+    }
+
+    @Test
+    fun edit_transfer_currency() {
+        withSampleData()
+        val t = app.repo.data.value.transactions.first { it.amountIn != null }
+        shot("05_transfer_currency") { EditTransactionScreen(vm, t.id, null, {}) }
+    }
+
+    @Test
+    fun charts() {
+        withSampleData()
+        shot("06_charts") { ChartsScreen(vm, {}) }
+    }
+
+    @Test
+    fun currencies() {
+        withSampleData()
+        shot("07_currencies") { CurrenciesScreen(vm, {}) }
+    }
+
+    @Test
+    fun recurring() {
+        withSampleData()
+        shot("08_recurring") { RecurringScreen(vm, {}) }
+    }
+
+    @Test
+    fun budget() {
+        withSampleData()
+        shot("09_budget") { BudgetScreen(vm, {}) }
+    }
+
+    @Test
+    fun monthly_summary() {
+        withSampleData()
+        shot("11_monthly_summary") { MonthlySummaryScreen(vm, {}, {}) }
+    }
+
+    @Test
+    fun add_expense_suggestions() {
+        withSampleData()
+        shot("12_add_suggestions") { EditTransactionScreen(vm, 0, TxKind.EXPENSE, {}) }
+        compose.onAllNodes(hasSetTextAction())[1].performTextInput("Pizz")
+        capture("12_add_suggestions")
+    }
+
+    /** "Everything is in order" after a restore (final state of the animation). */
+    @Test
+    fun done_restored() {
+        shot("21_done_restored") { DoneScreen(Celebration(restored = true, accounts = 4, entries = 56)) {} }
+    }
+
+    /** ...and after the first-launch setup. */
+    @Test
+    fun done_setup() {
+        shot("21_done_setup") { DoneScreen(Celebration(restored = false)) {} }
+    }
+
+    /** A frame in the middle of the animation: tick half drawn, ring and dots spreading. */
+    @Test
+    fun done_animation_frame() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            WalletTheme(AppTheme.LIME, followPhone = false, privacy = false) {
+                Surface(color = MaterialTheme.colorScheme.background) { DoneScreen(Celebration(restored = false)) {} }
+            }
+        }
+        compose.mainClock.advanceTimeBy(520)
+        compose.onRoot().captureRoboImage("build/screenshots/21_done_mid.png")
+    }
+
+    /** The place field: suggestions show only after 3 letters and a short pause. */
+    @Test
+    fun place_suggestions() {
+        withSampleData()
+        shot("22_place_empty") { EditTransactionScreen(vm, 0, TxKind.EXPENSE, {}) }
+        compose.onNodeWithText("Luogo (facoltativo)").performScrollTo().performTextInput("pi")
+        compose.mainClock.advanceTimeBy(2_000)
+        val afterTwo = compose.onAllNodesWithText("Pizzeria Da Michele").fetchSemanticsNodes().size
+        compose.onNodeWithText("pi").performTextInput("z")
+        capture("22_place_suggestions")
+        val afterThree = compose.onAllNodesWithText("Pizzeria Da Michele").fetchSemanticsNodes().size
+        org.junit.Assert.assertEquals("no suggestion after 2 letters", 0, afterTwo)
+        org.junit.Assert.assertEquals("one suggestion after 3 letters and a pause", 1, afterThree)
+    }
+
+    /** New entry opened from a purchase's details to add its fee: linked card, 1% / 1.5% / 2%, "through" chips. */
+    @Test
+    fun add_fee_linked() {
+        withSampleData()
+        val parent = app.repo.data.value.transactions.first { it.note == "Scarpe" }.id
+        shot("23_add_fee") { EditTransactionScreen(vm, 0, null, {}, linkTo = parent, linkKind = LinkKind.FEE) }
+    }
+
+    /** Details of a purchase with its linked fee, and the buttons to add a fee or a refund. */
+    @Test
+    fun details_with_fee() {
+        withSampleData()
+        val d = app.repo.data.value
+        val parent = d.transactions.first { it.note == "Supermercato" }
+        shot("24_details_with_fee") { TxDetailsContent(parent, d, onEdit = {}) }
+    }
+
+    /** A name typed in English while the app is in Italian: language recognised, Italian translation shown (editable). */
+    @Test
+    fun subcategory_translation() {
+        withSampleData()
+        shot("25_subcategory_translation") {
+            val st = rememberNamesState("Drinks in clubs", emptyMap())
+            androidx.compose.foundation.layout.Column(
+                androidx.compose.ui.Modifier.padding(20.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+            ) {
+                androidx.compose.material3.Text("Nuova sottocategoria", style = MaterialTheme.typography.headlineSmall)
+                androidx.compose.material3.OutlinedTextField(
+                    value = "Drinks in clubs", onValueChange = {}, label = { androidx.compose.material3.Text("Nome") },
+                    modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
+                )
+                NameTranslation("Drinks in clubs", st)
+            }
+        }
+    }
+    /** Credits and debts: the list, the form, the address book, and an entry that repays a debt. */
+    @Test
+    fun debts_list() {
+        withSampleData()
+        shot("26_debts") { DebtsScreen(vm, {}, {}, {}, {}) }
+    }
+
+    @Test
+    fun debt_edit() {
+        withSampleData()
+        shot("27_debt_edit") { DebtEditScreen(vm, 1, {}) }
+    }
+
+    @Test
+    fun people() {
+        withSampleData()
+        shot("28_people") { PeopleScreen(vm, {}) }
+    }
+
+    @Test
+    fun repay_debt() {
+        withSampleData()
+        shot("29_repay_debt") { EditTransactionScreen(vm, 0, null, {}, repayDebt = 2) }
+        compose.onNodeWithText("Salva").performScrollTo()
+        capture("29_repay_debt")
+    }
+
+    /** Home with the panels in a custom order (debts first) and one hidden, plus the settings page. */
+    @Test
+    fun home_custom_order() {
+        withSampleData()
+        app.prefs.setHomeOrder(listOf(HomeSection.DEBTS) + HomeSection.entries.filter { it != HomeSection.DEBTS })
+        app.prefs.setHomeHidden(setOf(HomeSection.MONTH))
+        shot("30_home_custom") { AppNav(vm) }
+    }
+
+    @Test
+    fun home_settings() {
+        withSampleData()
+        app.prefs.setHomeHidden(setOf(HomeSection.MONTH))
+        app.prefs.setHomeSize(HomeSection.BALANCE, 0)
+        shot("31_home_settings") { HomeSettingsScreen(vm) {} }
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction())[0].performScrollToNode(androidx.compose.ui.test.hasText("In arrivo"))
+        capture("31_home_settings_2")
+    }
+
+    /** Home with panels resized: small balance, large accounts, small recent entries. */
+    @Test
+    fun home_sizes() {
+        withSampleData()
+        app.prefs.setHomeSize(HomeSection.BALANCE, 0)
+        app.prefs.setHomeSize(HomeSection.MONTH, 2)
+        app.prefs.setHomeSize(HomeSection.ACCOUNTS, 0)
+        shot("40_home_sizes") { AppNav(vm) }
+    }
+
+    /** The filters: type chips, then one menu per thing (here two categories and a place chosen). */
+    @Test
+    fun filters() {
+        withSampleData()
+        val d = app.repo.data.value
+        val f = TxFilter(
+            categories = setOf(d.categories.first { it.key == "food" }.id, FEES_ID),
+            places = setOf("Lidl Centro"),
+        )
+        shot("36_filters") { FilterContent(d, f, {}, {}, {}) }
+    }
+
+    /** Settings search: "promemoria" finds the reminders inside Dati › Movimenti. */
+    @Test
+    fun settings_search() {
+        withSampleData()
+        val nav = SettingsNav({}, {}, {}, {}, {}, {}, {}, {})
+        shot("37_settings_search") { SettingsScreen(vm, nav) }
+        compose.onNodeWithText("Cerca nelle impostazioni").performTextInput("promemoria")
+        capture("37_settings_search")
+        compose.onNodeWithText("promemoria").performTextReplacement("commissione")
+        capture("37_settings_search_2")
+    }
+
+    /** A fee opened from its purchase: amount and note only; category, account and day are locked. */
+    @Test
+    fun fee_details() {
+        withSampleData()
+        val d = app.repo.data.value
+        val fee = d.transactions.first { it.link == LinkKind.FEE }
+        shot("38_fee_details") { TxDetailsContent(fee, d, onEdit = {}) }
+    }
+
+    /** Settings → Categorie: the locked "Commissioni" at the end of the expense ones. */
+    @Test
+    fun categories_locked_fees() {
+        withSampleData()
+        shot("39_categories") { CategoriesScreen(vm, {}) { _, _ -> } }
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction())[0].performScrollToNode(androidx.compose.ui.test.hasText("Commissioni"))
+        capture("39_categories")
+    }
+
+    /** Import from any bank: a CSV the app has never seen, with its columns guessed and a live preview. */
+    @Test
+    fun import_columns() {
+        withSampleData()
+        val csv = "Data;Descrizione;Importo;Saldo\n20/11/2026;Supermercato Centrale;-45,90;1.204,10\n19/11/2026;Stipendio novembre;1.800,00;1.250,00\n18/11/2026;Farmacia;-8,20;-550,00\n"
+        val t = (BankStatements.read("estratto.csv", csv.toByteArray()) as StatementFile.Table).table
+        shot("41_import_columns") { ColumnsContent(AppViewModel.ColumnsStep(t, t.guess), "EUR", onCancel = {}) {} }
+    }
+
+    /** The quick tour, shown by itself the first time the Home opens: the welcome, then the spotlight on real controls. */
+    @Test
+    fun quick_tour() {
+        withSampleData()
+        app.prefs.tourDone = false
+        shot("42_tour_1") { AppNav(vm) }
+        compose.onNodeWithText("Avanti").performClick()
+        capture("42_tour_2")
+        compose.onNodeWithText("Avanti").performClick()
+        capture("42_tour_3")
+        compose.onNodeWithText("Avanti").performClick()
+        compose.onNodeWithText("Avanti").performClick()
+        capture("42_tour_5")
+    }
+
+    /** Settings → Guida: the topics, one opened, and a search. */
+    @Test
+    fun guide() {
+        shot("43_guide") { GuideScreen({}, {}) }
+        compose.onNodeWithText("Aggiungere una spesa o un'entrata").performClick()
+        capture("43_guide_topic")
+        compose.onNodeWithText("Cosa vuoi fare?").performTextInput("voglio dividere il conto con gli amici")
+        capture("43_guide_search")
+    }
+
+    /** "Chi ti sta restituendo i soldi?": just name, amount, phone or e-mail. */
+    @Test
+    fun debt_picker() {
+        withSampleData()
+        shot("35_debt_picker") { DebtPickerList(app.repo.data.value, TxKind.INCOME) {} }
+    }
+
+    /** New income entry: the big "Collega" and "Salda" buttons. */
+    @Test
+    fun link_buttons() {
+        withSampleData()
+        shot("34_link_buttons") { EditTransactionScreen(vm, 0, TxKind.INCOME, {}) }
+        compose.onNodeWithText("Salda un credito o un debito").performScrollTo()
+        capture("34_link_buttons")
+    }
+
+    /** Split a purchase with custom shares: two people picked, equal shares proposed. */
+    @Test
+    fun split_shares() {
+        withSampleData()
+        val t = app.repo.data.value.transactions.first { it.note == "Scarpe" }
+        shot("32_split") { SplitDialog(vm, t) {} }
+        compose.onNodeWithText("Anna").performClick()
+        compose.onNodeWithText("Bruno").performClick()
+        capture("32_split")
+    }
+
+    /**
+     * New expense with the card that has a 1% foreign-payment fee (remembered on): "Commissione o rimborso?"
+     * starts on the fee, 1% of the amount. Then the refund choice with its fields.
+     */
+    @Test
+    fun fee_or_refund_inline() {
+        withSampleData()
+        val card = app.repo.data.value.accounts[1].id
+        app.prefs.setAbroad(card, true)
+        shot("33_fee_inline") { EditTransactionScreen(vm, 0, TxKind.EXPENSE, {}) }
+        compose.onNodeWithText("Carta").performClick()
+        compose.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextInput("36,50")
+        compose.onNodeWithText("Commissione o rimborso?").performScrollTo()
+        capture("33_fee_inline")
+        compose.onNodeWithText("Commissione o rimborso?").performClick()
+        compose.onNodeWithText("C'è un rimborso").performClick()
+        compose.onNodeWithText("Arriva su").performScrollTo()
+        capture("33_refund_inline")
+    }
+
+    @Test
+    fun lock() {
+        shot("10_lock") { LockScreen(4, false, { false }, {}) }
+    }
+
+    /** Walks through the whole first-launch setup, filling it like a user would, capturing each step. */
+    @Test
+    fun setup_steps() {
+        vm = AppViewModel(app)
+        val s = vm.setup
+        compose.setContent {
+            WalletTheme(AppTheme.LIME, followPhone = false, privacy = false) {
+                Surface(color = MaterialTheme.colorScheme.background) { OnboardingScreen(vm) }
+            }
+        }
+        fun next() = compose.onNodeWithText("Avanti").performClick()
+
+        capture("20_setup_01_welcome")
+        compose.onNodeWithText("Iniziamo").performClick()
+        capture("20_setup_02_theme")
+        next()
+        capture("20_setup_02b_language")
+        next()
+        compose.runOnIdle {
+            s.hasOtherCurrencies = true
+            s.addOtherCurrency("BRL")
+            s.rateTexts["BRL"] = "6,20"
+        }
+        capture("20_setup_03_currency")
+        next()
+        compose.runOnIdle {
+            s.accounts += DraftAccount(s.newTempId(), "Conto estero", "BRL", AccountType.BANK, 0xFF43A047.toInt())
+            s.accounts[1].type = AccountType.CREDIT_CARD
+        }
+        capture("20_setup_04_accounts")
+        next()
+        compose.runOnIdle {
+            s.accounts[0].balance = "1240"
+            s.accounts[1].balance = "-85,50"
+            s.accounts[2].balance = "60"
+            s.accounts[3].balance = "3000"
+        }
+        capture("20_setup_05_balances")
+        next()
+        compose.runOnIdle { s.usesPlatforms = true; s.platforms += "PayPal"; s.platforms += "Wise" }
+        capture("20_setup_05b_platforms")
+        next()
+        capture("20_setup_06_categories")
+        next()
+        compose.runOnIdle {
+            val data = app.repo.data.value
+            s.hasRecurring = true
+            val nextFirst = LocalDate.now().plusMonths(1).withDayOfMonth(1).toEpochDay()
+            s.recurring += Recurring(0, TxKind.EXPENSE, 55_000, data.categories.first { it.key == "rent" }.id, s.accounts[0].id, note = "Affitto", startDate = nextFirst)
+            s.recurring += Recurring(0, TxKind.INCOME, 140_000, data.categories.first { it.key == "salary" }.id, s.accounts[0].id, note = "Stipendio", startDate = nextFirst + 26)
+        }
+        capture("20_setup_07_recurring")
+        next()
+        compose.runOnIdle {
+            s.budgetMode = BudgetMode.TOTAL
+            s.budgetTotal = "800"
+        }
+        capture("20_setup_08_budget")
+        next()
+        compose.runOnIdle { s.wantLock = true }
+        capture("20_setup_09_security")
+        compose.runOnIdle { s.pin = "1234" }
+        next()
+        compose.runOnIdle { s.wantBackup = false }
+        capture("20_setup_10_backup")
+        next()
+        capture("20_setup_11_ready")
+    }
+}

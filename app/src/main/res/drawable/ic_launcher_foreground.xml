@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Placeholder wallet icon (108dp canvas, artwork inside the 66dp safe zone). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- top flap -->
+    <path
+        android:fillColor="#A6F52E"
+        android:fillAlpha="0.55"
+        android:pathData="M38,32 H66 A4,4 0 0 1 70,36 V38 H34 V36 A4,4 0 0 1 38,32 Z" />
+    <!-- wallet body -->
+    <path
+        android:fillColor="#A6F52E"
+        android:pathData="M36,38 H72 A6,6 0 0 1 78,44 V68 A6,6 0 0 1 72,74 H36 A6,6 0 0 1 30,68 V44 A6,6 0 0 1 36,38 Z" />
+    <!-- clasp -->
+    <path
+        android:fillColor="#16181A"
+        android:pathData="M66,50 H80 V62 H66 A4,4 0 0 1 62,58 V54 A4,4 0 0 1 66,50 Z" />
+    <path
+        android:fillColor="#A6F52E"
+        android:pathData="M68.5,56 m-2.5,0 a2.5,2.5 0 1 0 5,0 a2.5,2.5 0 1 0 -5,0" />
+</vector>
