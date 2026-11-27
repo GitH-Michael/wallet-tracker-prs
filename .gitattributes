@@ -1,0 +1,7 @@
+# Same line endings for everyone (Windows, macOS, Linux); scripts keep the ones they need.
+* text=auto eol=lf
+*.bat text eol=crlf
+gradlew text eol=lf
+*.jar binary
+*.png binary
+*.webp binary
