@@ -5,6 +5,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -112,7 +113,9 @@ class ScreenshotTest {
         runBlocking { withTimeout(20_000) { app.repo.data.first { it.loaded && it.accounts.isNotEmpty() } } }
     }
 
-    private fun withSampleData() {
+    /** Invented sample data; [english] = the same in English (for the screenshots shown on GitHub). */
+    private fun withSampleData(english: Boolean = false) {
+        fun w(it: String, en: String) = if (english) en else it
         val base = app.repo.data.value
         val cat = { key: String -> base.categories.first { it.key == key }.id }
         val (bank, card, cash) = base.accounts.map { it.id }
@@ -125,32 +128,32 @@ class ScreenshotTest {
             Txn(++id, kind, t0 - daysAgo, amount, category?.let(cat), account, to, amountIn, fee, note, 1_000L + id, splits).copy(place = place)
 
         val txns = listOf(
-            tx(0, TxKind.EXPENSE, 1_975, "food", card, "Pranzo fuori", place = "Trattoria da Mario"),
-            tx(0, TxKind.EXPENSE, 8_590, "groceries", brl, "Mercado", place = "Café Açúcar"),
-            tx(1, TxKind.EXPENSE, 6_420, "groceries", card, "Supermercato", place = "Lidl Centro"),
-            tx(1, TxKind.INCOME, 8_000, "side_work", bank, "Lavoretto"),
-            tx(2, TxKind.TRANSFER, 10_000, account = bank, to = cash, fee = 200, note = "Prelievo"),
-            tx(3, TxKind.EXPENSE, 4_500, "leisure", null, "Concerto", splits = listOf(SplitPart(card, 3_000), SplitPart(cash, 1_500))),
-            tx(4, TxKind.EXPENSE, 1_299, "subscriptions", card, "Musica"),
+            tx(0, TxKind.EXPENSE, 1_975, "food", card, w("Pranzo fuori", "Lunch out"), place = "Trattoria da Mario"),
+            tx(0, TxKind.EXPENSE, 8_590, "groceries", brl, w("Mercado", "Market"), place = "Café Açúcar"),
+            tx(1, TxKind.EXPENSE, 6_420, "groceries", card, w("Supermercato", "Supermarket"), place = "Lidl Centro"),
+            tx(1, TxKind.INCOME, 8_000, "side_work", bank, w("Lavoretto", "Side job")),
+            tx(2, TxKind.TRANSFER, 10_000, account = bank, to = cash, fee = 200, note = w("Prelievo", "Cash withdrawal")),
+            tx(3, TxKind.EXPENSE, 4_500, "leisure", null, w("Concerto", "Concert"), splits = listOf(SplitPart(card, 3_000), SplitPart(cash, 1_500))),
+            tx(4, TxKind.EXPENSE, 1_299, "subscriptions", card, w("Musica", "Music")),
             tx(6, TxKind.EXPENSE, 2_380, "food", cash, "Pizzeria", place = "Pizzeria Da Michele"),
-            tx(8, TxKind.EXPENSE, 7_990, "clothing", card, "Scarpe", place = "Zalando"),
-            tx(9, TxKind.TRANSFER, 20_000, account = bank, to = brl, amountIn = 124_000, note = "Cambio"),
-            tx(11, TxKind.EXPENSE, 55_000, "rent", bank, "Affitto"),
-            tx(12, TxKind.EXPENSE, 4_870, "bills", bank, "Luce"),
-            tx(14, TxKind.INCOME, 140_000, "salary", bank, "Stipendio"),
+            tx(8, TxKind.EXPENSE, 7_990, "clothing", card, w("Scarpe", "Shoes"), place = "Zalando"),
+            tx(9, TxKind.TRANSFER, 20_000, account = bank, to = brl, amountIn = 124_000, note = w("Cambio", "Currency exchange")),
+            tx(11, TxKind.EXPENSE, 55_000, "rent", bank, w("Affitto", "Rent")),
+            tx(12, TxKind.EXPENSE, 4_870, "bills", bank, w("Luce", "Electricity")),
+            tx(14, TxKind.INCOME, 140_000, "salary", bank, w("Stipendio", "Salary")),
         ).sortedWith(compareByDescending<Txn> { it.date }.thenByDescending { it.createdAt })
-        val accounts = base.accounts.mapIndexed { i, a -> a.copy(startBalance = listOf(65_000L, 12_000L, 4_000L)[i], foreignFeePct = if (i == 1) 1.0 else 0.0) } +
-            Account(id = brl, name = "Conto estero", currency = "BRL", startBalance = 200_000, color = 0xFF43A047.toInt(), sort = 3, type = AccountType.BANK)
+        val accounts = base.accounts.mapIndexed { i, a -> a.copy(currency = "EUR", startBalance = listOf(65_000L, 12_000L, 4_000L)[i], foreignFeePct = if (i == 1) 1.0 else 0.0) } +
+            Account(id = brl, name = w("Conto estero", "Travel account"), currency = "BRL", startBalance = 200_000, color = 0xFF43A047.toInt(), sort = 3, type = AccountType.BANK)
         val firstNext = today.plusMonths(1).withDayOfMonth(1).toEpochDay()
         val recurring = listOf(
-            Recurring(1, TxKind.EXPENSE, 55_000, cat("rent"), bank, note = "Affitto", frequency = Frequency.MONTHLY, startDate = firstNext, nextDate = firstNext),
-            Recurring(2, TxKind.EXPENSE, 1_299, cat("subscriptions"), card, note = "Musica", frequency = Frequency.MONTHLY, startDate = t0 + 5, nextDate = t0 + 5),
+            Recurring(1, TxKind.EXPENSE, 55_000, cat("rent"), bank, note = w("Affitto", "Rent"), frequency = Frequency.MONTHLY, startDate = firstNext, nextDate = firstNext),
+            Recurring(2, TxKind.EXPENSE, 1_299, cat("subscriptions"), card, note = w("Musica", "Music"), frequency = Frequency.MONTHLY, startDate = t0 + 5, nextDate = t0 + 5),
         )
         val budgets = listOf(Budget(null, 90_000), Budget(cat("food"), 6_000), Budget(cat("leisure"), 5_000))
         // Paid through PayPal; and the bank's 1% fee on a card payment, linked to it.
         val platforms = listOf(Platform(1, "PayPal", 0), Platform(2, "Wise", 1))
-        val withLinks = txns.map { t -> if (t.note == "Musica") t.copy(viaId = 1) else t } +
-            Txn(++id, TxKind.EXPENSE, t0 - 1, 64, null, card, note = "", createdAt = 999L, linkedTo = txns.first { it.note == "Supermercato" }.id, link = LinkKind.FEE)
+        val withLinks = txns.map { t -> if (t.note == w("Musica", "Music")) t.copy(viaId = 1) else t } +
+            Txn(++id, TxKind.EXPENSE, t0 - 1, 64, null, card, note = "", createdAt = 999L, linkedTo = txns.first { it.note == w("Supermercato", "Supermarket") }.id, link = LinkKind.FEE)
         val data = AppData(
             accounts, base.categories, withLinks.sortedWith(compareByDescending<Txn> { it.date }.thenByDescending { it.createdAt }), mainCurrency = "EUR",
             rates = mapOf("BRL" to Rate("BRL", 6.2, System.currentTimeMillis())),
@@ -161,16 +164,84 @@ class ScreenshotTest {
                 Person(3, "Sofia", email = "sofia@example.org"),
             ),
             debts = listOf(
-                Debt(1, 1, DebtDirection.OWED_TO_ME, 9_000, "BRL", "Casa vacanze", dueDate = t0 - 2),
-                Debt(2, 2, DebtDirection.OWED_TO_ME, 9_000, "BRL", "Casa vacanze", dueDate = t0 + 10),
-                Debt(3, 3, DebtDirection.I_OWE, 2_500, "EUR", "Cena da Mario"),
+                Debt(1, 1, DebtDirection.OWED_TO_ME, 9_000, "BRL", w("Casa vacanze", "Holiday home"), dueDate = t0 - 2),
+                Debt(2, 2, DebtDirection.OWED_TO_ME, 9_000, "BRL", w("Casa vacanze", "Holiday home"), dueDate = t0 + 10),
+                Debt(3, 3, DebtDirection.I_OWE, 2_500, "EUR", w("Cena da Mario", "Dinner at Mario's")),
             ),
             subcategories = base.subcategories,
         )
         runBlocking { app.repo.replaceAll(data) }
         app.prefs.setOnboarded(true)
-        app.prefs.tourDone = true // the quick tour has its own screenshots
+        app.prefs.setAllToursSeen(true) // the quick tours have their own screenshots
         vm = AppViewModel(app)
+    }
+
+    /** Screenshots in English for the project's page on GitHub (build/screenshots/en/, copied to docs/screenshots/). */
+    private fun captureEn(name: String) {
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/screenshots/en/$name.png")
+    }
+
+    // A test can set its content only once: later screens are swapped in through this state.
+    private val enScreen = androidx.compose.runtime.mutableStateOf<@Composable () -> Unit>({})
+    private var enContentSet = false
+
+    private fun shotEn(name: String, content: @Composable () -> Unit) {
+        enScreen.value = content
+        if (!enContentSet) {
+            enContentSet = true
+            compose.setContent {
+                WalletTheme(AppTheme.LIME, followPhone = false, privacy = false) {
+                    Surface(color = MaterialTheme.colorScheme.background) { enScreen.value() }
+                }
+            }
+        }
+        captureEn(name)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w400dp-h880dp-xxhdpi")
+    fun docs_en_main() {
+        withSampleData(english = true)
+        shotEn("home") { AppNav(vm) }
+        compose.onNodeWithText("Entries").performClick()
+        captureEn("entries")
+        compose.onNodeWithText("Charts").performClick()
+        captureEn("charts")
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w400dp-h880dp-xxhdpi")
+    fun docs_en_screens() {
+        withSampleData(english = true)
+        shotEn("new-entry") { EditTransactionScreen(vm, 0, TxKind.EXPENSE, {}) }
+        shotEn("credits-debts") { DebtsScreen(vm, {}, {}, {}, {}) }
+        val d = app.repo.data.value
+        shotEn("filters") { FilterContent(d, TxFilter(categories = setOf(d.categories.first { it.key == "food" }.id, FEES_ID), places = setOf("Lidl Centro")), {}, {}, {}) }
+        app.prefs.setHomeHidden(setOf(HomeSection.MONTH))
+        app.prefs.setHomeSize(HomeSection.BALANCE, 0)
+        shotEn("home-editor") { HomeSettingsScreen(vm) {} }
+        val csv = "Date,Description,Amount,Balance\n11/20/2026,City Supermarket,-45.90,1204.10\n11/19/2026,November salary,1800.00,1250.00\n11/18/2026,Pharmacy,-8.20,-550.00\n"
+        val t = (BankStatements.read("statement.csv", csv.toByteArray()) as StatementFile.Table).table
+        shotEn("import-columns") { ColumnsContent(AppViewModel.ColumnsStep(t, t.guess), "EUR", onCancel = {}) {} }
+        shotEn("guide") { GuideScreen({}, {}) }
+        compose.onNodeWithText("Add an expense or an income").performClick()
+        captureEn("guide")
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w400dp-h880dp-xxhdpi")
+    fun docs_en_tour_and_welcome() {
+        withSampleData(english = true)
+        app.prefs.setAllToursSeen(false)
+        shotEn("tour") { AppNav(vm) }
+        compose.onNodeWithText("Next").performClick()
+        compose.onNodeWithText("Next").performClick()
+        captureEn("tour")
+        app.prefs.setOnboarded(false)
+        vm = AppViewModel(app)
+        shotEn("welcome") { OnboardingScreen(vm) }
     }
 
     private fun shot(name: String, theme: AppTheme = AppTheme.LIME, privacy: Boolean = false, content: @Composable () -> Unit) {
@@ -585,6 +656,48 @@ class ScreenshotTest {
         compose.onNodeWithText("Avanti").performClick()
         compose.onNodeWithText("Avanti").performClick()
         capture("42_tour_5")
+    }
+
+    /** The tours of the Movimenti and Grafici tabs, each shown the first time the tab opens. */
+    @Test
+    fun tab_tours() {
+        withSampleData()
+        app.prefs.setAllToursSeen(false)
+        app.prefs.tourDone = true // Home already seen
+        shot("44_tour_entries_1") { AppNav(vm) }
+        compose.onNodeWithText("Movimenti").performClick()
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.onNodeWithText("Avanti").performClick()
+        capture("44_tour_entries_2")
+        compose.onNodeWithText("Avanti").performClick()
+        compose.onNodeWithText("Avanti").performClick()
+        capture("44_tour_entries_4")
+        repeat(3) { compose.onNodeWithText("Avanti").performClick() }
+        compose.onNodeWithText("Fine").performClick()
+        compose.onNodeWithText("Grafici").performClick()
+        compose.mainClock.advanceTimeBy(1_500)
+        repeat(3) { compose.onNodeWithText("Avanti").performClick() }
+        capture("45_tour_charts_4")
+        compose.onNodeWithText("Avanti").performClick()
+        capture("45_tour_charts_5")
+    }
+
+    /** The Settings tour: the page scrolls by itself to each part. */
+    @Test
+    fun settings_tour() {
+        withSampleData()
+        app.prefs.setAllToursSeen(false)
+        listOf("home", "entries", "charts").forEach { app.prefs.setTourSeen(it) }
+        shot("46_tour_settings_1") { AppNav(vm) }
+        compose.onNodeWithContentDescription("Impostazioni").performClick()
+        compose.mainClock.advanceTimeBy(1_500)
+        capture("46_tour_settings_1")
+        compose.onNodeWithText("Avanti").performClick()
+        capture("46_tour_settings_2")
+        repeat(3) { compose.onNodeWithText("Avanti").performClick() }
+        capture("46_tour_settings_5")
+        repeat(2) { compose.onNodeWithText("Avanti").performClick() }
+        capture("46_tour_settings_7")
     }
 
     /** Settings → Guida: the topics, one opened, and a search. */

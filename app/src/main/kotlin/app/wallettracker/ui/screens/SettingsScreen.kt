@@ -130,6 +130,7 @@ import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.TouchApp
+import app.wallettracker.ui.tourTarget
 import androidx.compose.material.icons.rounded.Percent
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Close
@@ -285,7 +286,7 @@ fun SettingsScreen(vm: AppViewModel, nav: SettingsNav) {
         androidx.compose.material3.OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp).tourTarget("settings_search"),
             placeholder = { Text(stringResource(R.string.settings_search_hint)) },
             leadingIcon = { Icon(Icons.Rounded.Search, null) },
             trailingIcon = {
@@ -310,7 +311,7 @@ fun SettingsScreen(vm: AppViewModel, nav: SettingsNav) {
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Group(stringResource(R.string.theme), Modifier.onGloballyPositioned { groupY["theme"] = it.positionInParent().y.toInt() }, flash == "theme") {
+            Group(stringResource(R.string.theme), Modifier.onGloballyPositioned { groupY["theme"] = it.positionInParent().y.toInt() }.tourTarget("settings_theme"), flash == "theme") {
                 ThemePicker(theme, vm::setTheme, Modifier.padding(top = 16.dp, bottom = 6.dp), contentPadding = PaddingValues(horizontal = 12.dp), row = true)
                 Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.SwapHoriz, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -323,12 +324,12 @@ fun SettingsScreen(vm: AppViewModel, nav: SettingsNav) {
             }
 
             // Help: the full guide (how to do anything, step by step) and the quick tour of the Home.
-            Group(stringResource(R.string.guide_group)) {
+            Group(stringResource(R.string.guide_group), Modifier.tourTarget("settings_guide")) {
                 NavRow(Icons.AutoMirrored.Rounded.MenuBook, stringResource(R.string.guide_title), stringResource(R.string.guide_hint), nav.guide)
                 NavRow(Icons.Rounded.TouchApp, stringResource(R.string.guide_tour_title), stringResource(R.string.guide_tour_hint), nav.tour)
             }
 
-            Group(stringResource(R.string.data)) {
+            Group(stringResource(R.string.data), Modifier.tourTarget("settings_data")) {
                 NavRow(Icons.Rounded.AccountBalanceWallet, stringResource(R.string.accounts), stringResource(R.string.accounts_hint), nav.accounts)
                 NavRow(Icons.Rounded.Category, stringResource(R.string.categories), stringResource(R.string.categories_hint), nav.categories)
                 // Entry settings (size in the Entries tab, reminders) open in their own page.
@@ -343,11 +344,11 @@ fun SettingsScreen(vm: AppViewModel, nav: SettingsNav) {
             }
 
             // Which panels Home shows, and in what order.
-            Group(stringResource(R.string.tab_home)) {
+            Group(stringResource(R.string.tab_home), Modifier.tourTarget("settings_home")) {
                 NavRow(Icons.Rounded.Dashboard, stringResource(R.string.home_layout), stringResource(R.string.home_layout_hint), nav.homeLayout)
             }
 
-            Group(stringResource(R.string.backup), Modifier.onGloballyPositioned { groupY["backup"] = it.positionInParent().y.toInt() }, flash == "backup") {
+            Group(stringResource(R.string.backup), Modifier.onGloballyPositioned { groupY["backup"] = it.positionInParent().y.toInt() }.tourTarget("settings_backup"), flash == "backup") {
                 NavRow(Icons.Rounded.FileUpload, stringResource(R.string.backup_export), stringResource(R.string.backup_export_hint), backup.export)
                 NavRow(Icons.Rounded.FileDownload, stringResource(R.string.backup_import), stringResource(R.string.backup_import_hint), backup.import)
                 Column(Modifier.padding(horizontal = 16.dp)) {
@@ -420,7 +421,7 @@ fun SettingsScreen(vm: AppViewModel, nav: SettingsNav) {
                 }
             }
 
-            Group(stringResource(R.string.import_group)) {
+            Group(stringResource(R.string.import_group), Modifier.tourTarget("settings_import")) {
                 NavRow(Icons.Rounded.UploadFile, stringResource(R.string.import_title), stringResource(R.string.import_hint), nav.importStatement)
                 NavRow(Icons.Rounded.Inbox, stringResource(R.string.inbox_title), stringResource(R.string.inbox_hint, appData.inboxOpen.size), nav.inbox)
             }
@@ -430,7 +431,7 @@ fun SettingsScreen(vm: AppViewModel, nav: SettingsNav) {
                 NavRow(Icons.Rounded.CalendarMonth, stringResource(R.string.monthly_summary), stringResource(R.string.monthly_summary_hint), nav.summary)
             }
 
-            Group(stringResource(R.string.privacy_security)) {
+            Group(stringResource(R.string.privacy_security), Modifier.tourTarget("settings_privacy")) {
                 NavRow(Icons.Rounded.Lock, stringResource(R.string.privacy_security), stringResource(R.string.privacy_security_hint), nav.security)
             }
 
@@ -443,7 +444,7 @@ fun SettingsScreen(vm: AppViewModel, nav: SettingsNav) {
                 }
             }
 
-            Group(stringResource(R.string.about), Modifier.onGloballyPositioned { groupY["about"] = it.positionInParent().y.toInt() }, flash == "about") {
+            Group(stringResource(R.string.about), Modifier.onGloballyPositioned { groupY["about"] = it.positionInParent().y.toInt() }.tourTarget("settings_about"), flash == "about") {
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.version, version)) },
                     leadingContent = { Icon(Icons.Rounded.Info, null) },

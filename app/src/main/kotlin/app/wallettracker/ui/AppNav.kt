@@ -126,20 +126,28 @@ fun AppNav(vm: AppViewModel) {
         } ?: run { splitId = null }
     }
 
-    // Quick tour of the Home: once, after the setup (or after updating), when the app is unlocked; replayable from Settings → Guida.
+    // Quick tours, one per tab (Home, Entries, Charts): each shown once, the first time the tab opens with the app
+    // unlocked (after the setup or an update); replayable from Settings → Guida.
     val tourTargets = androidx.compose.runtime.remember { TourTargets() }
     val tourOn by vm.tourOn.collectAsState()
     val celebration by vm.celebration.collectAsState()
     val locked by vm.locked.collectAsState()
-    androidx.compose.runtime.LaunchedEffect(route, appData.loaded, celebration, locked) {
-        if (route == Routes.HOME && appData.loaded && celebration == null && !locked && !vm.tourDone && !tourOn) {
+    androidx.compose.runtime.LaunchedEffect(route, appData.loaded, celebration, locked, tourOn) {
+        val r = route ?: return@LaunchedEffect
+        if (r in Tours.all && appData.loaded && celebration == null && !locked && !vm.tourSeen(r) && tourOn == null) {
             kotlinx.coroutines.delay(700)
-            vm.startTour()
+            vm.startTour(r)
         }
     }
     val openGuide: (app.wallettracker.ui.screens.GuideAction) -> Unit = { a ->
         when (a) {
-            app.wallettracker.ui.screens.GuideAction.TOUR -> { nav.popBackStack(Routes.HOME, inclusive = false); vm.startTour() }
+            app.wallettracker.ui.screens.GuideAction.TOUR -> { nav.popBackStack(Routes.HOME, inclusive = false); vm.startTour(Tours.HOME) }
+            app.wallettracker.ui.screens.GuideAction.TOUR_ENTRIES -> { nav.openTab(Routes.ENTRIES); vm.startTour(Tours.ENTRIES) }
+            app.wallettracker.ui.screens.GuideAction.TOUR_CHARTS -> { nav.openTab(Routes.CHARTS); vm.startTour(Tours.CHARTS) }
+            app.wallettracker.ui.screens.GuideAction.TOUR_SETTINGS -> {
+                if (!nav.popBackStack(Routes.SETTINGS, inclusive = false)) nav.navigate(Routes.SETTINGS)
+                vm.startTour(Tours.SETTINGS)
+            }
             app.wallettracker.ui.screens.GuideAction.NEW_ENTRY -> nav.navigate(Routes.edit())
             app.wallettracker.ui.screens.GuideAction.NEW_TRANSFER -> nav.navigate(Routes.edit(kind = TxKind.TRANSFER))
             app.wallettracker.ui.screens.GuideAction.ENTRIES -> nav.openTab(Routes.ENTRIES)
@@ -319,7 +327,9 @@ fun AppNav(vm: AppViewModel) {
             composable(Routes.GUIDE) { app.wallettracker.ui.screens.GuideScreen(onBack = { nav.popBackStack() }, onAction = openGuide) }
         }
     }
-    if (tourOn && route == Routes.HOME) TourOverlay(homeTour, tourTargets) { vm.finishTour() }
+    tourOn?.takeIf { it == route }?.let { id ->
+        androidx.compose.runtime.key(id) { TourOverlay(Tours.all.getValue(id), tourTargets) { vm.finishTour() } }
+    }
     }
     }
 }

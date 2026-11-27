@@ -111,11 +111,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         pickerAt = SystemClock.elapsedRealtime()
     }
 
-    // ----- quick tour of the Home -----
-    val tourOn = MutableStateFlow(false)
-    val tourDone: Boolean get() = prefs.tourDone
-    fun startTour() { tourOn.value = true }
-    fun finishTour() { tourOn.value = false; prefs.tourDone = true }
+    // ----- quick tours (one per tab): which one is showing, null = none -----
+    val tourOn = MutableStateFlow<String?>(null)
+    fun tourSeen(id: String) = prefs.tourSeen(id)
+    fun startTour(id: String) { tourOn.value = id }
+    fun finishTour() { tourOn.value?.let { prefs.setTourSeen(it) }; tourOn.value = null }
 
     /** True for a few seconds after the app itself opened a picker or a permission question. */
     fun expectingOwnActivity(): Boolean = pickerAt != 0L && SystemClock.elapsedRealtime() - pickerAt < 5_000

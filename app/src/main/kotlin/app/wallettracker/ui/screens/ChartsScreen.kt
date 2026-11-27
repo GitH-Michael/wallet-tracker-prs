@@ -77,6 +77,7 @@ import app.wallettracker.ui.IconBadge
 import app.wallettracker.ui.LabeledValue
 import app.wallettracker.ui.MoneyText
 import app.wallettracker.ui.SectionCard
+import app.wallettracker.ui.tourTarget
 import app.wallettracker.ui.SectionTitle
 import app.wallettracker.ui.Sign
 import app.wallettracker.ui.Slice
@@ -108,7 +109,7 @@ fun ChartsScreen(vm: AppViewModel, onOpenFiltered: () -> Unit, onSummary: () -> 
             TopAppBar(
                 title = { Text(stringResource(R.string.charts), fontWeight = FontWeight.SemiBold) },
                 actions = {
-                    androidx.compose.material3.TextButton(onClick = onSummary) {
+                    androidx.compose.material3.TextButton(onClick = onSummary, modifier = Modifier.tourTarget("charts_summary")) {
                         Icon(androidx.compose.material.icons.Icons.Rounded.CalendarMonth, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.monthly_summary_short))
@@ -132,6 +133,7 @@ fun ChartsScreen(vm: AppViewModel, onOpenFiltered: () -> Unit, onSummary: () -> 
                     PeriodType.YEAR to R.string.period_year,
                     PeriodType.ALL to R.string.period_all,
                 )
+                Column(Modifier.tourTarget("charts_period")) {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     types.forEachIndexed { i, (t, label) ->
                         SegmentedButton(
@@ -158,10 +160,11 @@ fun ChartsScreen(vm: AppViewModel, onOpenFiltered: () -> Unit, onSummary: () -> 
                         if (arrows) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.next))
                     }
                 }
+                }
             }
 
             item {
-                SectionCard {
+                SectionCard(Modifier.tourTarget("charts_totals")) {
                     Row(Modifier.fillMaxWidth()) {
                         LabeledValue(stringResource(R.string.income), inOut.income, currency, extra.income, Modifier.weight(1f))
                         LabeledValue(stringResource(R.string.spent), inOut.spending, currency, extra.expense, Modifier.weight(1f))
@@ -185,7 +188,7 @@ fun ChartsScreen(vm: AppViewModel, onOpenFiltered: () -> Unit, onSummary: () -> 
                         key(period) {
                             DonutChart(
                                 byCategory.map { (id, v) -> Slice(v.toFloat(), colorOf(id)) },
-                                Modifier.size(200.dp).align(Alignment.CenterHorizontally),
+                                Modifier.size(200.dp).align(Alignment.CenterHorizontally).tourTarget("charts_donut"),
                                 thickness = 26.dp,
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -283,7 +286,7 @@ fun ChartsScreen(vm: AppViewModel, onOpenFiltered: () -> Unit, onSummary: () -> 
                     }
                     val highlight = buckets.indexOfFirst { !today.isBefore(it.start) && !today.isAfter(it.end) }.takeIf { it >= 0 }
                     key(period) {
-                        BarChart(buckets.map { it.value }, labels, Modifier.fillMaxWidth().height(180.dp), highlight)
+                        BarChart(buckets.map { it.value }, labels, Modifier.fillMaxWidth().height(180.dp).tourTarget("charts_bars"), highlight)
                     }
                     if (buckets.isNotEmpty()) {
                         val avg = buckets.sumOf { it.value } / buckets.size

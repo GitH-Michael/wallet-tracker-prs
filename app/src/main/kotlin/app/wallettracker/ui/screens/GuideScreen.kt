@@ -84,7 +84,7 @@ import app.wallettracker.ui.cardBorder
 import app.wallettracker.ui.theme.WShape
 
 /** Where a guide topic's "Apri" button leads. */
-enum class GuideAction { TOUR, NEW_ENTRY, NEW_TRANSFER, ENTRIES, CHARTS, ACCOUNTS, CURRENCIES, CATEGORIES, ENTRY_SETTINGS, BUDGET, GOALS, RECURRING, DEBTS, PEOPLE, SUMMARY, IMPORT, INBOX, HOME_EDITOR, SECURITY, SETTINGS }
+enum class GuideAction { TOUR, TOUR_ENTRIES, TOUR_CHARTS, TOUR_SETTINGS, NEW_ENTRY, NEW_TRANSFER, ENTRIES, CHARTS, ACCOUNTS, CURRENCIES, CATEGORIES, ENTRY_SETTINGS, BUDGET, GOALS, RECURRING, DEBTS, PEOPLE, SUMMARY, IMPORT, INBOX, HOME_EDITOR, SECURITY, SETTINGS }
 
 /** One topic of the guide: an icon, a title, the explanation (steps), and optionally where to go. */
 data class GuideTopic(val id: String, val icon: ImageVector, val title: Int, val body: Int, val action: GuideAction? = null)
@@ -120,7 +120,7 @@ val guideSections = listOf(
         GuideTopic("people", Icons.Rounded.Contacts, R.string.guide_people_title, R.string.guide_people_body, GuideAction.PEOPLE),
     )),
     GuideSection(R.string.guide_sec_analyze, listOf(
-        GuideTopic("charts", Icons.Rounded.BarChart, R.string.guide_charts_title, R.string.guide_charts_body, GuideAction.CHARTS),
+        GuideTopic("charts", Icons.Rounded.BarChart, R.string.guide_charts_title, R.string.guide_charts_body, GuideAction.TOUR_CHARTS),
         GuideTopic("summary", Icons.Rounded.TableView, R.string.guide_summary_title, R.string.guide_summary_body, GuideAction.SUMMARY),
     )),
     GuideSection(R.string.guide_sec_import, listOf(
@@ -130,7 +130,7 @@ val guideSections = listOf(
     GuideSection(R.string.guide_sec_custom, listOf(
         GuideTopic("home_editor", Icons.Rounded.Dashboard, R.string.guide_home_editor_title, R.string.guide_home_editor_body, GuideAction.HOME_EDITOR),
         GuideTopic("themes_language", Icons.Rounded.Palette, R.string.guide_themes_language_title, R.string.guide_themes_language_body, GuideAction.SETTINGS),
-        GuideTopic("settings_search", Icons.Rounded.Search, R.string.guide_settings_search_title, R.string.guide_settings_search_body, GuideAction.SETTINGS),
+        GuideTopic("settings_search", Icons.Rounded.Search, R.string.guide_settings_search_title, R.string.guide_settings_search_body, GuideAction.TOUR_SETTINGS),
     )),
     GuideSection(R.string.guide_sec_safety, listOf(
         GuideTopic("lock", Icons.Rounded.Lock, R.string.guide_lock_title, R.string.guide_lock_body, GuideAction.SECURITY),
@@ -212,15 +212,28 @@ fun GuideScreen(onBack: () -> Unit, onAction: (GuideAction) -> Unit) {
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            IconBadge(Icons.Rounded.TouchApp, MaterialTheme.colorScheme.primary, size = 44.dp)
-                            Spacer(Modifier.width(14.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(stringResource(R.string.guide_tour_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                Text(stringResource(R.string.guide_tour_text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Column(Modifier.padding(16.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconBadge(Icons.Rounded.TouchApp, MaterialTheme.colorScheme.primary, size = 44.dp)
+                                Spacer(Modifier.width(14.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(stringResource(R.string.guide_tour_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    Text(stringResource(R.string.guide_tour_text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
-                            Spacer(Modifier.width(8.dp))
-                            Button(onClick = { onAction(GuideAction.TOUR) }, shape = WShape.button) { Text(stringResource(R.string.guide_tour_start)) }
+                            // One tour per tab, and one for Settings (two rows of two).
+                            listOf(
+                                listOf(GuideAction.TOUR to R.string.tab_home, GuideAction.TOUR_ENTRIES to R.string.tab_entries),
+                                listOf(GuideAction.TOUR_CHARTS to R.string.tab_charts, GuideAction.TOUR_SETTINGS to R.string.settings),
+                            ).forEach { pair ->
+                                Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    pair.forEach { (a, label) ->
+                                        Button(onClick = { onAction(a) }, shape = WShape.button, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
+                                            Text(stringResource(label), maxLines = 1)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -259,7 +272,7 @@ private fun TopicCard(t: GuideTopic, expanded: Boolean, onToggle: () -> Unit, on
                 GuideText(stringResource(t.body))
                 t.action?.let { a ->
                     FilledTonalButton(onClick = { onAction(a) }, shape = WShape.button, modifier = Modifier.padding(top = 6.dp)) {
-                        Text(stringResource(if (a == GuideAction.TOUR) R.string.guide_tour_start else R.string.guide_open))
+                        Text(stringResource(if (a.name.startsWith("TOUR")) R.string.guide_tour_start else R.string.guide_open))
                         Spacer(Modifier.width(4.dp))
                         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(18.dp))
                     }

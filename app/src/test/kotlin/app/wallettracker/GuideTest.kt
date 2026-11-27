@@ -26,7 +26,8 @@ class GuideTest {
             assertTrue(t.id, ctx.getString(t.title).isNotBlank())
             assertTrue(t.id, ctx.getString(t.body).length > 80)
         }
-        homeTour.forEach { assertTrue(ctx.getString(it.text).isNotBlank()) }
+        app.wallettracker.ui.Tours.all.values.flatten().forEach { assertTrue(ctx.getString(it.title).isNotBlank() && ctx.getString(it.text).isNotBlank()) }
+        assertEquals(setOf("home", "entries", "charts", "settings"), app.wallettracker.ui.Tours.all.keys)
     }
 
     @Test

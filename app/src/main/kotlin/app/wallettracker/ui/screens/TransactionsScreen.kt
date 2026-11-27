@@ -114,6 +114,7 @@ import app.wallettracker.ui.EmptyState
 import app.wallettracker.ui.MoneyText
 import app.wallettracker.ui.Sign
 import app.wallettracker.ui.TxRow
+import app.wallettracker.ui.tourTarget
 import app.wallettracker.ui.displayName
 import app.wallettracker.ui.formatMoney
 import app.wallettracker.ui.kindLabel
@@ -198,7 +199,7 @@ fun TransactionsScreen(vm: AppViewModel, onAdd: () -> Unit, onOpenTx: (Long) -> 
                         title = { Text(stringResource(R.string.entries), fontWeight = FontWeight.SemiBold) },
                         actions = {
                             // Trash can: starts choosing which entries to delete.
-                            IconButton(onClick = { selecting = true }, enabled = filtered.isNotEmpty()) {
+                            IconButton(onClick = { selecting = true }, enabled = filtered.isNotEmpty(), modifier = Modifier.tourTarget("entries_select")) {
                                 Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.select_entries))
                             }
                             HideButton()
@@ -206,7 +207,7 @@ fun TransactionsScreen(vm: AppViewModel, onAdd: () -> Unit, onOpenTx: (Long) -> 
                             FilledTonalButton(
                                 onClick = { showFilters = true },
                                 contentPadding = PaddingValues(start = 12.dp, end = 16.dp),
-                                modifier = Modifier.padding(start = 4.dp, end = 8.dp),
+                                modifier = Modifier.padding(start = 4.dp, end = 8.dp).tourTarget("entries_filters"),
                             ) {
                                 Icon(Icons.Rounded.FilterList, null, Modifier.size(20.dp))
                                 Spacer(Modifier.width(6.dp))
@@ -220,7 +221,7 @@ fun TransactionsScreen(vm: AppViewModel, onAdd: () -> Unit, onOpenTx: (Long) -> 
                 OutlinedTextField(
                     value = filter.query,
                     onValueChange = { q -> vm.filter.value = filter.copy(query = q) },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp).tourTarget("entries_search"),
                     placeholder = { Text(stringResource(R.string.search_hint)) },
                     leadingIcon = { Icon(Icons.Rounded.Search, null) },
                     trailingIcon = {
@@ -241,7 +242,7 @@ fun TransactionsScreen(vm: AppViewModel, onAdd: () -> Unit, onOpenTx: (Long) -> 
             }
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = onAdd, shape = WShape.card) {
+            FloatingActionButton(onClick = onAdd, shape = WShape.card, modifier = Modifier.tourTarget("entries_add")) {
                 Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.add_entry))
             }
         },
@@ -281,11 +282,12 @@ fun TransactionsScreen(vm: AppViewModel, onAdd: () -> Unit, onOpenTx: (Long) -> 
                     )
                 }
             }
-            grouped.forEach { (day, list) ->
+            grouped.entries.forEachIndexed { gi, (day, list) ->
                 item(key = "day-$day") {
                     val net = list.sumOf { Calc.incomeMain(data, it) - Calc.spendingMain(data, it) }
                     Row(
-                        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 4.dp),
+                        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 4.dp)
+                            .then(if (gi == 0) Modifier.tourTarget("entries_day") else Modifier),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -318,7 +320,8 @@ fun TransactionsScreen(vm: AppViewModel, onAdd: () -> Unit, onOpenTx: (Long) -> 
                                 placementSpec = androidx.compose.animation.core.spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow),
                                 fadeOutSpec = androidx.compose.animation.core.tween(200),
                             )
-                            .padding(horizontal = 4.dp),
+                            .padding(horizontal = 4.dp)
+                            .then(if (gi == 0 && i == 0) Modifier.tourTarget("entries_row") else Modifier),
                     ) {
                         // A bit roomier than before, a bit less than Home's recent entries.
                         if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 8.dp, vertical = 3.dp * entryScale), thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)

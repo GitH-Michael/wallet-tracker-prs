@@ -62,6 +62,14 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("tour_done", false)
         set(v) = sp.edit().putBoolean("tour_done", v).apply()
 
+    /** The tour of a tab ("home", "entries", "charts") was seen. */
+    fun tourSeen(id: String): Boolean = if (id == "home") tourDone else sp.getBoolean("tour_done_$id", false)
+    fun setTourSeen(id: String) { if (id == "home") tourDone = true else sp.edit().putBoolean("tour_done_$id", true).apply() }
+    fun setAllToursSeen(seen: Boolean) {
+        sp.edit().putBoolean("tour_done", seen).putBoolean("tour_done_entries", seen).putBoolean("tour_done_charts", seen)
+            .putBoolean("tour_done_settings", seen).apply()
+    }
+
     /** The columns the user confirmed for a table layout (key: the layout's short key), as JSON. */
     fun importColumns(layoutKey: String): String? = sp.getString("import_columns_$layoutKey", null)
     fun setImportColumns(layoutKey: String, json: String) = sp.edit().putString("import_columns_$layoutKey", json).apply()
