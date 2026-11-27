@@ -1,0 +1,31 @@
+# Allow-list: only what is named below is published. Everything else in this folder stays private by default
+# (the maintainer's notes, bank statements, backups, the signing key, APKs, logs, phone tools...).
+/*
+!/.gitignore
+!/.gitattributes
+!/app/
+!/gradle/
+!/build.gradle.kts
+!/settings.gradle.kts
+!/gradle.properties
+!/gradlew
+!/gradlew.bat
+!/README.md
+!/LICENSE
+!/PRIVACY.md
+!/CONTRIBUTING.md
+!/CHANGELOG.md
+!/docs/
+!/.github/
+
+# Build output and machine-specific files
+.gradle/
+.kotlin/
+build/
+local.properties
+*.jks
+*.keystore
+keystore.properties
+
+# Tests that use the maintainer's real data (bank statements, backups) stay on the maintainer's computer
+/app/src/test/kotlin/app/wallettracker/local/
