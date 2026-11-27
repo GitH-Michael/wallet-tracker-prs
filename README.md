@@ -34,7 +34,7 @@ All the details are in [PRIVACY.md](PRIVACY.md).
 - **Search and filters**: words, amounts, dates, categories, places, people…
 - **Bank statement import from any bank** (see below), with duplicates detected and every line reviewed before saving.
 - **Your Home, your way**: move, resize and hide the Home panels.
-- **Built-in help**: a quick tour of the Home and a searchable step-by-step guide ("What do you want to do?").
+- **Built-in help**: a quick tour of every tab and of Settings, and a searchable step-by-step guide ("What do you want to do?").
 - Five themes, light and dark, Italian and English.
 - Export to Excel; automatic backups to a folder you choose.
 

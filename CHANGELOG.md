@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.2
+
+- **A tour for every tab**: Entries, Charts and Settings now have their own quick tour, shown the first time you open them (Settings scrolls by itself to each part). All tours can be replayed from Settings → Guide.
+- **Nicer tours**: each step has its own icon, "Step 3 of 8", progress dots, a pointer to the highlighted control, a soft pulse around it, and smooth movement from one control to the next.
+- The guide's Charts explanation now matches the screen (the bars show spending over time).
+- Screenshots on the project page are now in English.
+
 ## 2.0.1 — first public release
 
 - **Quick tour**: the first time you open the Home, a short tour highlights each control and explains what it does. Replay it any time from Settings → Guide.
