@@ -40,6 +40,8 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Luggage
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
@@ -152,8 +154,9 @@ object Tours {
     const val HOME = "home"
     const val ENTRIES = "entries"
     const val CHARTS = "charts"
+    const val TRIPS = "trips"
     const val SETTINGS = "settings"
-    val all: Map<String, List<TourStep>> by lazy { mapOf(HOME to homeTour, ENTRIES to entriesTour, CHARTS to chartsTour, SETTINGS to settingsTour) }
+    val all: Map<String, List<TourStep>> by lazy { mapOf(HOME to homeTour, ENTRIES to entriesTour, CHARTS to chartsTour, TRIPS to tripsTour, SETTINGS to settingsTour) }
 }
 
 /** The quick tour of the Home: what every control there does. */
@@ -187,6 +190,14 @@ val chartsTour = listOf(
     TourStep("charts_donut", R.string.tour_charts_donut_title, R.string.tour_charts_donut_text, Icons.Rounded.DonutLarge),
     TourStep("charts_bars", R.string.tour_charts_bars_title, R.string.tour_charts_bars_text, Icons.Rounded.BarChart),
     TourStep("charts_summary", R.string.tour_charts_summary_title, R.string.tour_charts_summary_text, Icons.Rounded.CalendarMonth),
+    TourStep("charts_map", R.string.tour_charts_map_title, R.string.tour_charts_map_text, Icons.Rounded.Public),
+)
+
+/** The tour of the Trips tab. */
+val tripsTour = listOf(
+    TourStep(null, R.string.tour_trips_intro_title, R.string.tour_trips_intro_text, Icons.Rounded.Luggage),
+    TourStep("trips_list", R.string.tour_trips_list_title, R.string.tour_trips_list_text, Icons.Rounded.TouchApp),
+    TourStep("trips_add", R.string.tour_trips_add_title, R.string.tour_trips_add_text, Icons.Rounded.AddCircle),
 )
 
 /** The tour of Settings: where everything is (the page scrolls to each part by itself). */

@@ -18,6 +18,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Luggage
+import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.PieChart
+import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
@@ -84,7 +89,7 @@ import app.wallettracker.ui.cardBorder
 import app.wallettracker.ui.theme.WShape
 
 /** Where a guide topic's "Apri" button leads. */
-enum class GuideAction { TOUR, TOUR_ENTRIES, TOUR_CHARTS, TOUR_SETTINGS, NEW_ENTRY, NEW_TRANSFER, ENTRIES, CHARTS, ACCOUNTS, CURRENCIES, CATEGORIES, ENTRY_SETTINGS, BUDGET, GOALS, RECURRING, DEBTS, PEOPLE, SUMMARY, IMPORT, INBOX, HOME_EDITOR, SECURITY, SETTINGS }
+enum class GuideAction { TOUR, TOUR_ENTRIES, TOUR_CHARTS, TOUR_TRIPS, TOUR_SETTINGS, TRIPS, MAP, NEW_ENTRY, NEW_TRANSFER, ENTRIES, CHARTS, ACCOUNTS, CURRENCIES, CATEGORIES, ENTRY_SETTINGS, BUDGET, GOALS, RECURRING, DEBTS, PEOPLE, SUMMARY, IMPORT, INBOX, HOME_EDITOR, SECURITY, SETTINGS }
 
 /** One topic of the guide: an icon, a title, the explanation (steps), and optionally where to go. */
 data class GuideTopic(val id: String, val icon: ImageVector, val title: Int, val body: Int, val action: GuideAction? = null)
@@ -99,6 +104,8 @@ val guideSections = listOf(
         GuideTopic("transfer", Icons.Rounded.SwapHoriz, R.string.guide_transfer_title, R.string.guide_transfer_body, GuideAction.NEW_TRANSFER),
         GuideTopic("edit_delete", Icons.Rounded.Edit, R.string.guide_edit_delete_title, R.string.guide_edit_delete_body, GuideAction.ENTRIES),
         GuideTopic("search_filter", Icons.Rounded.FilterList, R.string.guide_search_filter_title, R.string.guide_search_filter_body, GuideAction.ENTRIES),
+        GuideTopic("place", Icons.Rounded.Place, R.string.guide_place_title, R.string.guide_place_body, GuideAction.NEW_ENTRY),
+        GuideTopic("split_bill", Icons.Rounded.PieChart, R.string.guide_split_bill_title, R.string.guide_split_bill_body, GuideAction.NEW_ENTRY),
     )),
     GuideSection(R.string.guide_sec_money, listOf(
         GuideTopic("accounts", Icons.Rounded.AccountBalanceWallet, R.string.guide_accounts_title, R.string.guide_accounts_body, GuideAction.ACCOUNTS),
@@ -115,12 +122,15 @@ val guideSections = listOf(
         GuideTopic("budget", Icons.Rounded.TrackChanges, R.string.guide_budget_title, R.string.guide_budget_body, GuideAction.BUDGET),
         GuideTopic("goals", Icons.Rounded.Savings, R.string.guide_goals_title, R.string.guide_goals_body, GuideAction.GOALS),
         GuideTopic("recurring", Icons.Rounded.Repeat, R.string.guide_recurring_title, R.string.guide_recurring_body, GuideAction.RECURRING),
+        GuideTopic("trips", Icons.Rounded.Luggage, R.string.guide_trips_title, R.string.guide_trips_body, GuideAction.TOUR_TRIPS),
         GuideTopic("debts", Icons.Rounded.Handshake, R.string.guide_debts_title, R.string.guide_debts_body, GuideAction.DEBTS),
+        GuideTopic("settle", Icons.Rounded.Payments, R.string.guide_settle_title, R.string.guide_settle_body, GuideAction.DEBTS),
         GuideTopic("split_people", Icons.Rounded.Group, R.string.guide_split_people_title, R.string.guide_split_people_body, GuideAction.ENTRIES),
         GuideTopic("people", Icons.Rounded.Contacts, R.string.guide_people_title, R.string.guide_people_body, GuideAction.PEOPLE),
     )),
     GuideSection(R.string.guide_sec_analyze, listOf(
         GuideTopic("charts", Icons.Rounded.BarChart, R.string.guide_charts_title, R.string.guide_charts_body, GuideAction.TOUR_CHARTS),
+        GuideTopic("map", Icons.Rounded.Public, R.string.guide_map_title, R.string.guide_map_body, GuideAction.MAP),
         GuideTopic("summary", Icons.Rounded.TableView, R.string.guide_summary_title, R.string.guide_summary_body, GuideAction.SUMMARY),
     )),
     GuideSection(R.string.guide_sec_import, listOf(
@@ -221,10 +231,11 @@ fun GuideScreen(onBack: () -> Unit, onAction: (GuideAction) -> Unit) {
                                     Text(stringResource(R.string.guide_tour_text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
-                            // One tour per tab, and one for Settings (two rows of two).
+                            // One tour per tab, and one for Settings.
                             listOf(
                                 listOf(GuideAction.TOUR to R.string.tab_home, GuideAction.TOUR_ENTRIES to R.string.tab_entries),
-                                listOf(GuideAction.TOUR_CHARTS to R.string.tab_charts, GuideAction.TOUR_SETTINGS to R.string.settings),
+                                listOf(GuideAction.TOUR_CHARTS to R.string.tab_charts, GuideAction.TOUR_TRIPS to R.string.tab_trips),
+                                listOf(GuideAction.TOUR_SETTINGS to R.string.settings),
                             ).forEach { pair ->
                                 Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     pair.forEach { (a, label) ->

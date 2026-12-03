@@ -267,19 +267,117 @@ fun DebtsScreen(vm: AppViewModel, onBack: () -> Unit, onEdit: (Long) -> Unit, on
                     }
                 }
                 if (showDone) items(done, key = { "done${it.id}" }) { d ->
-                    SectionCard(Modifier.alpha(0.6f), onClick = { onEdit(d.id) }) { DebtRow(data, d.copy(dueDate = null)) }
+                    SectionCard(onClick = { onEdit(d.id) }) {
+                        Box(Modifier.alpha(0.6f)) { DebtRow(data, d.copy(dueDate = null)) }
+                        // Closed by hand with nothing recorded (e.g. before "Saldato" made the entry): one tap fixes it.
+                        if (d.closed && data.debtPaid(d) == 0L) {
+                            TextButton(onClick = { settling = d }, modifier = Modifier.padding(top = 4.dp)) {
+                                Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                                Text(stringResource(if (d.direction == DebtDirection.OWED_TO_ME) R.string.settle_record_income else R.string.settle_record_expense))
+                            }
+                        }
+                    }
                 }
             }
         }
     }
     settling?.let { d ->
-        AlertDialog(
-            onDismissRequest = { settling = null },
-            title = { Text(stringResource(R.string.debt_mark_settled_title)) },
-            text = { Text(stringResource(R.string.debt_mark_settled_text)) },
-            confirmButton = { TextButton(onClick = { vm.saveDebt(d.copy(closed = true)); settling = null }) { Text(stringResource(R.string.debt_mark_settled)) } },
-            dismissButton = { TextButton(onClick = { settling = null }) { Text(stringResource(R.string.cancel)) } },
+        SettleDialog(
+            data, d, onDismiss = { settling = null },
+            onIncome = { acc, cents, day -> vm.settleCredit(d, acc, cents, day); settling = null },
+            onExpense = { settling = null; if (d.closed) vm.saveDebt(d.copy(closed = false)); onRepay(d.id) },
+            onCloseOnly = { vm.saveDebt(d.copy(closed = true)); settling = null },
         )
+    }
+}
+
+/**
+ * "Saldato": the person paid back (or the user did). For money coming back, the entry is recorded right
+ * here on the chosen account (the user's request: it must not just disappear). Money the user gave back
+ * opens the usual entry screen, ready, to choose its category. "Close without money" stays for debts
+ * that were forgiven.
+ */
+@Composable
+private fun SettleDialog(
+    data: AppData, d: Debt, onDismiss: () -> Unit,
+    onIncome: (accountId: Long, cents: Long, day: Long) -> Unit,
+    onExpense: () -> Unit,
+    onCloseOnly: () -> Unit,
+) {
+    val name = data.personById[d.personId]?.name.orEmpty()
+    val owesMe = d.direction == DebtDirection.OWED_TO_ME
+    val remaining = data.debtRemaining(d).takeIf { it > 0 } ?: d.amount
+    // The account the money most likely went to: the shared purchase's, else the latest one in the debt's currency.
+    val origin = d.originTxnId?.let { data.txnById[it] }
+    val defaultAcc = (origin?.accountId ?: origin?.splits?.maxByOrNull { it.amount }?.accountId)?.takeIf { id -> data.activeAccounts.any { it.id == id } }
+        ?: data.transactions.firstOrNull { t -> t.accountId != null && data.accountById[t.accountId]?.let { !it.archived && it.currency == d.currency } == true }?.accountId
+        ?: data.activeAccounts.firstOrNull { it.currency == d.currency }?.id
+        ?: data.activeAccounts.firstOrNull()?.id
+    var accountId by remember { mutableStateOf(defaultAcc) }
+    val accCurrency = accountId?.let { data.accountById[it]?.currency } ?: d.currency
+    fun inAccount(cur: String) = if (cur == d.currency) remaining else data.fx.fromMain(data.fx.toMain(remaining, d.currency), cur)
+    var amountText by remember { mutableStateOf(Money.toInput(inAccount(accCurrency))) }
+    var day by remember { mutableStateOf(java.time.LocalDate.now().toEpochDay()) }
+    var pickDay by remember { mutableStateOf(false) }
+    val cents = Money.parse(amountText) ?: 0L
+
+    if (!owesMe) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(R.string.settle_title_owe, name)) },
+            text = { Text(stringResource(R.string.settle_text_owe)) },
+            confirmButton = { TextButton(onClick = onExpense) { Text(stringResource(R.string.settle_record_expense)) } },
+            dismissButton = { TextButton(onClick = onCloseOnly) { Text(stringResource(R.string.settle_close_only)) } },
+        )
+        return
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settle_title_owed, name)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.settle_text_owed), style = MaterialTheme.typography.bodyMedium)
+                OutlinedTextField(
+                    value = amountText, onValueChange = { if (Money.isValidInput(it)) amountText = it },
+                    label = { Text(stringResource(R.string.amount)) }, suffix = { Text(Money.symbol(accCurrency)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true,
+                    modifier = Modifier.fillMaxWidth(), shape = WShape.field,
+                )
+                Text(stringResource(R.string.to_account), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    data.activeAccounts.forEach { a ->
+                        FilterChip(
+                            selected = accountId == a.id,
+                            onClick = {
+                                if (a.currency != accCurrency) amountText = Money.toInput(inAccount(a.currency))
+                                accountId = a.id
+                            },
+                            label = { Text(a.name) },
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val today = java.time.LocalDate.now().toEpochDay()
+                    FilterChip(selected = day == today, onClick = { day = today }, label = { Text(stringResource(R.string.today)) })
+                    FilterChip(selected = day != today, onClick = { pickDay = true }, label = { Text(Dates.short(day)) }, leadingIcon = { Icon(Icons.Rounded.Event, null, Modifier.size(18.dp)) })
+                }
+                TextButton(onClick = onCloseOnly) { Text(stringResource(R.string.settle_close_only)) }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { accountId?.let { if (cents > 0) onIncome(it, cents, day) } }, enabled = accountId != null && cents > 0, shape = WShape.button) {
+                Text(stringResource(R.string.settle_record_income))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+    if (pickDay) {
+        val st = rememberDatePickerState(initialSelectedDateMillis = day * 86_400_000L)
+        DatePickerDialog(
+            onDismissRequest = { pickDay = false },
+            confirmButton = { TextButton(onClick = { st.selectedDateMillis?.let { day = it / 86_400_000L }; pickDay = false }) { Text(stringResource(R.string.ok)) } },
+            dismissButton = { TextButton(onClick = { pickDay = false }) { Text(stringResource(R.string.cancel)) } },
+        ) { DatePicker(st) }
     }
 }
 

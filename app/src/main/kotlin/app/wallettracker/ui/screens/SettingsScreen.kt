@@ -127,6 +127,7 @@ import androidx.compose.ui.draw.rotate
 import kotlinx.coroutines.delay
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.TouchApp
@@ -464,6 +465,13 @@ fun SettingsScreen(vm: AppViewModel, nav: SettingsNav) {
                     trailingContent = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, null) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     modifier = Modifier.clickable { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(SOURCE_URL))) } },
+                )
+                // The cities and the world map are inside the app (no internet); their makers are credited as their licences ask.
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.about_geo_title)) },
+                    supportingContent = { Text(stringResource(R.string.about_geo_text)) },
+                    leadingContent = { Icon(Icons.Rounded.Public, null) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 )
             }
         }

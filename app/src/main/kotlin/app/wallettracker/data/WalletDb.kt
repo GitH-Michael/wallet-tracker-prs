@@ -26,6 +26,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
         upgradeToV6(db)
         upgradeToV7(db)
         upgradeToV8(db)
+        upgradeToV9(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -39,6 +40,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
             upgradeToV8(db)
             fillTranslations(db)
         }
+        if (oldVersion < 9) upgradeToV9(db)
         // A version-3 database already has the sub-categories: just give the built-in ones their emoji.
         if (oldVersion == 3) fillDefaultEmojis(db)
         // Versions 3–5 already have them: give the built-in ones their icon (category style).
@@ -122,6 +124,68 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
                 origin_txn_id INTEGER, created_at INTEGER NOT NULL DEFAULT 0, closed INTEGER NOT NULL DEFAULT 0)"""
         )
     }
+
+    /**
+     * v9: city / country / online and trip of each entry, trips, bills divided into categories, and map
+     * pins for cities typed by hand. Only adds things: the store stays in `place`.
+     */
+    internal fun upgradeToV9(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE transactions ADD COLUMN city TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE transactions ADD COLUMN country TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE transactions ADD COLUMN online INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE transactions ADD COLUMN trip_id INTEGER")
+        db.execSQL(
+            """CREATE TABLE trips(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, start_date INTEGER NOT NULL, end_date INTEGER NOT NULL,
+                city TEXT NOT NULL DEFAULT '', country TEXT NOT NULL DEFAULT '', currency TEXT NOT NULL, budget INTEGER NOT NULL DEFAULT 0,
+                limits TEXT NOT NULL DEFAULT '{}', note TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL DEFAULT 0)"""
+        )
+        db.execSQL(
+            """CREATE TABLE category_parts(id INTEGER PRIMARY KEY AUTOINCREMENT,
+                tx_id INTEGER NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,
+                category_id INTEGER NOT NULL, subcategory_id INTEGER, amount INTEGER NOT NULL)"""
+        )
+        db.execSQL("CREATE INDEX idx_catpart_tx ON category_parts(tx_id)")
+        db.execSQL("CREATE TABLE city_pins(key TEXT PRIMARY KEY, city TEXT NOT NULL, country TEXT NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL)")
+    }
+
+    fun upsertTrip(t: Trip): Long = inTransaction { upsertIn(it, "trips", t.id, tripValues(t)) }
+
+    /** Deletes a trip; its entries stay, just no longer in a trip. */
+    fun deleteTrip(id: Long) = inTransaction { db ->
+        db.execSQL("UPDATE transactions SET trip_id = NULL WHERE trip_id = ?", arrayOf<Any>(id))
+        db.delete("trips", "id=?", arrayOf(id.toString()))
+    }
+
+    /** Puts the given entries in [tripId] (null = in no trip). Their fees follow. */
+    fun setTrip(ids: Collection<Long>, tripId: Long?) = inTransaction { db ->
+        ids.forEach { id ->
+            db.execSQL("UPDATE transactions SET trip_id = ? WHERE id = ? OR (linked_to = ? AND link_kind = ?)", arrayOf<Any?>(tripId, id, id, LinkKind.FEE.name))
+        }
+    }
+
+    /** Gives every entry of [store] that has no city yet this city (or "online"). Returns how many changed. */
+    fun setStoreCity(store: String, city: String, country: String, online: Boolean): Int = inTransaction { db ->
+        val cv = ContentValues().apply { put("city", if (online) "" else city.trim()); put("country", if (online) "" else country); put("online", if (online) 1 else 0) }
+        db.update("transactions", cv, "place = ? COLLATE NOCASE AND city = '' AND online = 0", arrayOf(store.trim()))
+    }
+
+    fun upsertCityPin(p: CityPin) = writableDatabase.insertWithOnConflict("city_pins", null, pinValues(p), SQLiteDatabase.CONFLICT_REPLACE)
+
+    private fun tripValues(t: Trip) = ContentValues().apply {
+        put("name", t.name.trim()); put("start_date", t.startDate); put("end_date", t.endDate); put("city", t.city.trim()); put("country", t.country)
+        put("currency", t.currency); put("budget", t.budget); put("note", t.note.trim())
+        put("limits", org.json.JSONObject().apply { t.limits.forEach { (k, v) -> if (v > 0) put(k.toString(), v) } }.toString())
+        put("created_at", if (t.createdAt == 0L) System.currentTimeMillis() else t.createdAt)
+    }
+
+    private fun pinValues(p: CityPin) = ContentValues().apply {
+        put("key", pinKey(p.city, p.country)); put("city", p.city.trim()); put("country", p.country); put("lat", p.lat); put("lon", p.lon)
+    }
+
+    private fun limitsOf(s: String?): Map<Long, Long> = runCatching {
+        val o = org.json.JSONObject(s ?: "{}")
+        o.keys().asSequence().mapNotNull { k -> k.toLongOrNull()?.let { it to o.getLong(k) } }.toMap()
+    }.getOrDefault(emptyMap())
 
     fun upsertPerson(p: Person): Long = inTransaction { upsertIn(it, "people", p.id, personValues(p)) }
     fun upsertDebt(d: Debt): Long = inTransaction { upsertIn(it, "debts", d.id, debtValues(d)) }
@@ -291,7 +355,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
      */
     fun deleteSubcategory(id: Long, toCategoryId: Long?, toSubcategoryId: Long?) = inTransaction { db ->
         val args = arrayOf(id.toString())
-        listOf("transactions", "recurring").forEach { table ->
+        listOf("transactions", "recurring", "category_parts").forEach { table ->
             db.update(table, ContentValues().apply {
                 if (toCategoryId != null) put("category_id", toCategoryId)
                 put("subcategory_id", toSubcategoryId)
@@ -446,9 +510,27 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
         db.rawQuery("SELECT tx_id,account_id,amount FROM split_parts ORDER BY id", null).use { c ->
             while (c.moveToNext()) splits.getOrPut(c.getLong(0)) { mutableListOf() }.add(SplitPart(c.getLong(1), c.getLong(2)))
         }
+        val catParts = HashMap<Long, MutableList<CatPart>>()
+        db.rawQuery("SELECT tx_id,category_id,subcategory_id,amount FROM category_parts ORDER BY id", null).use { c ->
+            while (c.moveToNext()) catParts.getOrPut(c.getLong(0)) { mutableListOf() }.add(CatPart(c.getLong(1), c.longOrNull(2), c.getLong(3)))
+        }
+        val trips = db.rawQuery("SELECT id,name,start_date,end_date,city,country,currency,budget,limits,note,created_at FROM trips ORDER BY start_date DESC, id DESC", null).use { c ->
+            buildList {
+                while (c.moveToNext()) add(
+                    Trip(
+                        id = c.getLong(0), name = c.getString(1), startDate = c.getLong(2), endDate = c.getLong(3), city = c.getString(4),
+                        country = c.getString(5), currency = c.getString(6), budget = c.getLong(7), limits = limitsOf(c.getString(8)),
+                        note = c.getString(9), createdAt = c.getLong(10),
+                    )
+                )
+            }
+        }
+        val pins = db.rawQuery("SELECT city,country,lat,lon FROM city_pins", null).use { c ->
+            buildList { while (c.moveToNext()) add(CityPin(c.getString(0), c.getString(1), c.getDouble(2), c.getDouble(3))) }
+        }
         val txns = db.rawQuery(
-            "SELECT id,kind,date,amount,category_id,account_id,to_account_id,amount_in,fee,note,created_at,recurring_id,subcategory_id,import_ref,place,linked_to,link_kind,via_id,debt_id " +
-                "FROM transactions ORDER BY date DESC, created_at DESC, id DESC", null
+            "SELECT id,kind,date,amount,category_id,account_id,to_account_id,amount_in,fee,note,created_at,recurring_id,subcategory_id,import_ref,place,linked_to,link_kind,via_id,debt_id," +
+                "city,country,online,trip_id FROM transactions ORDER BY date DESC, created_at DESC, id DESC", null
         ).use { c ->
             buildList {
                 while (c.moveToNext()) {
@@ -461,6 +543,8 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
                             splits = splits[id] ?: emptyList(), recurringId = c.longOrNull(11), subcategoryId = c.longOrNull(12),
                             importRef = c.stringOrNull(13), place = c.getString(14), linkedTo = c.longOrNull(15), debtId = c.longOrNull(18),
                             link = c.stringOrNull(16)?.let { k -> runCatching { LinkKind.valueOf(k) }.getOrNull() }, viaId = c.longOrNull(17),
+                            city = c.getString(19), country = c.getString(20), online = c.getInt(21) != 0, tripId = c.longOrNull(22),
+                            parts = catParts[id] ?: emptyList(),
                         )
                     )
                 }
@@ -531,6 +615,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
             mainCurrency = meta["main_currency"] ?: "EUR",
             rates = rates, budgets = budgets, recurring = recurring, loaded = true,
             subcategories = subcategories, importRules = rules, inbox = inbox, goals = goals, platforms = platforms, people = people, debts = debts,
+            trips = trips, cityPins = pins,
         )
     }
 
@@ -543,12 +628,12 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
     fun upsertCategory(c: Category): Long = inTransaction { upsertCategoryIn(it, c) }
     fun upsertTxn(t: Txn): Long = inTransaction { db ->
         val id = upsertTxnIn(db, t)
-        // Its fees always share the purchase's day, account and platform (the user's rule).
+        // Its fees always share the purchase's day, account, platform, place and trip (the user's rule).
         if (t.id != 0L) {
             val acc = t.accountId ?: t.splits.maxByOrNull { it.amount }?.accountId
             db.execSQL(
-                "UPDATE transactions SET date = ?, account_id = ?, via_id = ? WHERE linked_to = ? AND link_kind = ?",
-                arrayOf<Any?>(t.date, acc, t.viaId, id, LinkKind.FEE.name),
+                "UPDATE transactions SET date = ?, account_id = ?, via_id = ?, city = ?, country = ?, online = ?, trip_id = ? WHERE linked_to = ? AND link_kind = ?",
+                arrayOf<Any?>(t.date, acc, t.viaId, t.city.trim(), t.country, if (t.online) 1 else 0, t.tripId, id, LinkKind.FEE.name),
             )
         }
         id
@@ -577,6 +662,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
         db.execSQL("DELETE FROM transactions WHERE linked_to = ? AND link_kind = ?", arrayOf<Any>(id, LinkKind.FEE.name))
         db.execSQL("UPDATE transactions SET linked_to = NULL, link_kind = NULL WHERE linked_to = ?", arrayOf<Any>(id))
         db.delete("split_parts", "tx_id=?", arrayOf(id.toString()))
+        db.delete("category_parts", "tx_id=?", arrayOf(id.toString()))
         db.delete("transactions", "id=?", arrayOf(id.toString()))
     }
 
@@ -605,9 +691,11 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
 
     /** Replaces every table with the given data, keeping ids (used by backup import). */
     fun replaceAll(data: AppData) = inTransaction { db ->
-        listOf("split_parts", "transactions", "budgets", "recurring", "rates", "meta", "import_rules", "inbox", "goals", "platforms", "debts", "people", "subcategories", "categories", "accounts").forEach {
+        listOf("split_parts", "category_parts", "transactions", "trips", "city_pins", "budgets", "recurring", "rates", "meta", "import_rules", "inbox", "goals", "platforms", "debts", "people", "subcategories", "categories", "accounts").forEach {
             db.delete(it, null, null)
         }
+        data.trips.forEach { db.insertOrThrow("trips", null, tripValues(it).apply { put("id", it.id) }) }
+        data.cityPins.forEach { db.insertWithOnConflict("city_pins", null, pinValues(it), SQLiteDatabase.CONFLICT_REPLACE) }
         data.goals.forEach { db.insertOrThrow("goals", null, goalValues(it).apply { put("id", it.id) }) }
         data.platforms.forEach { p -> db.insertOrThrow("platforms", null, ContentValues().apply { put("id", p.id); put("name", p.name); put("sort", p.sort) }) }
         data.people.forEach { p -> db.insertOrThrow("people", null, personValues(p).apply { put("id", p.id) }) }
@@ -620,6 +708,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
         data.transactions.forEach { t ->
             db.insertOrThrow("transactions", null, txnValues(t).apply { put("id", t.id) })
             t.splits.forEach { db.insertOrThrow("split_parts", null, splitValues(t.id, it)) }
+            if (t.hasParts) t.parts.forEach { db.insertOrThrow("category_parts", null, partValues(t.id, it)) }
         }
         data.recurring.forEach { db.insertOrThrow("recurring", null, recurringValues(it).apply { put("id", it.id) }) }
         data.budgets.forEach { db.insertOrThrow("budgets", null, budgetValues(it)) }
@@ -650,6 +739,8 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
         val id = upsertIn(db, "transactions", t.id, txnValues(t))
         db.delete("split_parts", "tx_id=?", arrayOf(id.toString()))
         t.splits.forEach { db.insertOrThrow("split_parts", null, splitValues(id, it)) }
+        db.delete("category_parts", "tx_id=?", arrayOf(id.toString()))
+        if (t.hasParts) t.parts.forEach { db.insertOrThrow("category_parts", null, partValues(id, it)) }
         return id
     }
 
@@ -691,6 +782,12 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
         put("import_ref", t.importRef)
         put("place", t.place.trim())
         put("linked_to", t.linkedTo); put("link_kind", t.link?.name); put("via_id", t.viaId); put("debt_id", t.debtId)
+        put("city", if (t.online) "" else t.city.trim()); put("country", if (t.online) "" else t.country); put("online", if (t.online) 1 else 0)
+        put("trip_id", t.tripId)
+    }
+
+    private fun partValues(txId: Long, p: CatPart) = ContentValues().apply {
+        put("tx_id", txId); put("category_id", p.categoryId); put("subcategory_id", p.subcategoryId); put("amount", p.amount)
     }
 
     private fun subcategoryValues(s: Subcategory) = ContentValues().apply {
@@ -725,13 +822,17 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
     private fun Cursor.stringOrNull(i: Int): String? = if (isNull(i)) null else getString(i)
 
     companion object {
-        const val DB_VERSION = 8
+        const val DB_VERSION = 9
+
+        /** Key of a city on the map: its name without accents or case, and its country. */
+        fun pinKey(city: String, country: String): String = Geo.norm(city) + "|" + country
 
         /** The fee of purchase [t]: same day, account and platform; it counts under "Commissioni". */
         fun feeFor(t: Txn, feeCents: Long, note: String = "") = Txn(
             kind = TxKind.EXPENSE, date = t.date, amount = feeCents,
             accountId = t.accountId ?: t.splits.maxByOrNull { it.amount }?.accountId,
             viaId = t.viaId, link = LinkKind.FEE, note = note,
+            city = t.city, country = t.country, online = t.online, tripId = t.tripId,
         )
     }
 }

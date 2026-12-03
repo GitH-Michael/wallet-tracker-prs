@@ -55,10 +55,11 @@ fun xlsxLabels(ctx: Context, data: app.wallettracker.data.AppData): app.wallettr
         sheetMonths = ctx.getString(R.string.xlsx_sheet_months),
         entryHeaders = listOf(
             ctx.getString(R.string.date), ctx.getString(R.string.type), ctx.getString(R.string.category),
-            ctx.getString(R.string.subcategory), ctx.getString(R.string.note), ctx.getString(R.string.place),
+            ctx.getString(R.string.subcategory), ctx.getString(R.string.note), ctx.getString(R.string.place_store),
+            ctx.getString(R.string.place_city), ctx.getString(R.string.place_country), ctx.getString(R.string.trip_label),
             ctx.getString(R.string.xlsx_account), ctx.getString(R.string.via), ctx.getString(R.string.xlsx_to_account), ctx.getString(R.string.amount),
             ctx.getString(R.string.currency), ctx.getString(R.string.xlsx_amount_main, main), ctx.getString(R.string.fee),
-            ctx.getString(R.string.split), ctx.getString(R.string.xlsx_recurring),
+            ctx.getString(R.string.split), ctx.getString(R.string.parts_title), ctx.getString(R.string.xlsx_recurring),
         ),
         accountHeaders = listOf(
             ctx.getString(R.string.name), ctx.getString(R.string.type), ctx.getString(R.string.currency),
@@ -72,6 +73,7 @@ fun xlsxLabels(ctx: Context, data: app.wallettracker.data.AppData): app.wallettr
         subcategory = { id -> id?.let { data.subcategoryById[it]?.label(ctx) } ?: "" },
         yes = ctx.getString(R.string.xlsx_yes),
         no = ctx.getString(R.string.xlsx_no),
+        online = ctx.getString(R.string.place_online),
     )
 }
 

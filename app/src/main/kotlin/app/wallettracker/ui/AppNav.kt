@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Luggage
 import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material.icons.rounded.Receipt
 import androidx.compose.material3.Icon
@@ -54,7 +55,16 @@ private object Routes {
     const val HOME = "home"
     const val ENTRIES = "entries"
     const val CHARTS = "charts"
-    const val EDIT = "edit?id={id}&kind={kind}&linkTo={linkTo}&link={link}&debt={debt}"
+    const val EDIT = "edit?id={id}&kind={kind}&linkTo={linkTo}&link={link}&debt={debt}&trip={trip}"
+    const val TRIPS = "trips"
+    const val TRIP = "trip/{id}"
+    const val TRIP_EDIT = "trip_edit?id={id}"
+    const val MAP = "map?pin={pin}"
+    const val STORE_CITIES = "store_cities"
+
+    fun trip(id: Long) = "trip/$id"
+    fun tripEdit(id: Long = 0) = "trip_edit?id=$id"
+    fun map(pin: Boolean) = "map?pin=$pin"
     const val DEBTS = "debts"
     const val DEBT_EDIT = "debt?id={id}"
     const val PEOPLE = "people"
@@ -80,8 +90,8 @@ private object Routes {
 
     fun goal(id: Long) = "goal?id=$id"
 
-    fun edit(id: Long = 0, kind: TxKind? = null, linkTo: Long = 0, link: app.wallettracker.data.LinkKind? = null, debt: Long = 0) =
-        "edit?id=$id&kind=${kind?.name ?: ""}&linkTo=$linkTo&link=${link?.name ?: ""}&debt=$debt"
+    fun edit(id: Long = 0, kind: TxKind? = null, linkTo: Long = 0, link: app.wallettracker.data.LinkKind? = null, debt: Long = 0, trip: Long = 0) =
+        "edit?id=$id&kind=${kind?.name ?: ""}&linkTo=$linkTo&link=${link?.name ?: ""}&debt=$debt&trip=$trip"
     fun account(id: Long) = "account?id=$id"
     fun category(id: Long, kind: CategoryKind) = "category?id=$id&kind=${kind.name}"
 }
@@ -92,6 +102,7 @@ private val tabs = listOf(
     Tab(Routes.HOME, R.string.tab_home, Icons.Rounded.Home),
     Tab(Routes.ENTRIES, R.string.tab_entries, Icons.Rounded.Receipt),
     Tab(Routes.CHARTS, R.string.tab_charts, Icons.Rounded.PieChart),
+    Tab(Routes.TRIPS, R.string.tab_trips, Icons.Rounded.Luggage),
 )
 
 private fun NavHostController.openTab(route: String) = navigate(route) {
@@ -144,6 +155,9 @@ fun AppNav(vm: AppViewModel) {
             app.wallettracker.ui.screens.GuideAction.TOUR -> { nav.popBackStack(Routes.HOME, inclusive = false); vm.startTour(Tours.HOME) }
             app.wallettracker.ui.screens.GuideAction.TOUR_ENTRIES -> { nav.openTab(Routes.ENTRIES); vm.startTour(Tours.ENTRIES) }
             app.wallettracker.ui.screens.GuideAction.TOUR_CHARTS -> { nav.openTab(Routes.CHARTS); vm.startTour(Tours.CHARTS) }
+            app.wallettracker.ui.screens.GuideAction.TOUR_TRIPS -> { nav.openTab(Routes.TRIPS); vm.startTour(Tours.TRIPS) }
+            app.wallettracker.ui.screens.GuideAction.TRIPS -> nav.openTab(Routes.TRIPS)
+            app.wallettracker.ui.screens.GuideAction.MAP -> nav.navigate(Routes.map(false))
             app.wallettracker.ui.screens.GuideAction.TOUR_SETTINGS -> {
                 if (!nav.popBackStack(Routes.SETTINGS, inclusive = false)) nav.navigate(Routes.SETTINGS)
                 vm.startTour(Tours.SETTINGS)
@@ -249,7 +263,31 @@ fun AppNav(vm: AppViewModel) {
                 TransactionsScreen(vm, onAdd = { nav.navigate(Routes.edit()) }, onOpenTx = { detailsId = it })
             }
             composable(Routes.CHARTS) {
-                ChartsScreen(vm, onOpenFiltered = { nav.openTab(Routes.ENTRIES) }, onSummary = { nav.navigate(Routes.SUMMARY) })
+                ChartsScreen(vm, onOpenFiltered = { nav.openTab(Routes.ENTRIES) }, onSummary = { nav.navigate(Routes.SUMMARY) }, onOpenMap = { nav.navigate(Routes.map(it)) }, onStoreCities = { nav.navigate(Routes.STORE_CITIES) })
+            }
+            composable(Routes.STORE_CITIES) {
+                app.wallettracker.ui.screens.StoreCitiesScreen(vm, onBack = { nav.popBackStack() })
+            }
+            composable(Routes.MAP, arguments = listOf(navArgument("pin") { type = NavType.BoolType; defaultValue = false })) { e ->
+                app.wallettracker.ui.screens.MapScreen(vm, e.arguments?.getBoolean("pin") ?: false, onBack = { nav.popBackStack() }, onOpenFiltered = { nav.openTab(Routes.ENTRIES) })
+            }
+            composable(Routes.TRIPS) {
+                app.wallettracker.ui.screens.TripsScreen(vm, onNew = { nav.navigate(Routes.tripEdit()) }, onOpen = { nav.navigate(Routes.trip(it)) })
+            }
+            composable(Routes.TRIP, arguments = listOf(navArgument("id") { type = NavType.LongType; defaultValue = 0L })) { e ->
+                val id = e.arguments?.getLong("id") ?: 0L
+                app.wallettracker.ui.screens.TripScreen(
+                    vm, id, onBack = { nav.popBackStack() }, onEdit = { nav.navigate(Routes.tripEdit(id)) },
+                    onAdd = { nav.navigate(Routes.edit(trip = id)) }, onOpenTx = { detailsId = it },
+                )
+            }
+            composable(Routes.TRIP_EDIT, arguments = listOf(navArgument("id") { type = NavType.LongType; defaultValue = 0L })) { e ->
+                val id = e.arguments?.getLong("id") ?: 0L
+                app.wallettracker.ui.screens.TripEditScreen(
+                    vm, id, onClose = { nav.popBackStack() },
+                    // A new trip opens its page; an edited one goes back to it.
+                    onSaved = { saved -> nav.popBackStack(); if (id == 0L) nav.navigate(Routes.trip(saved)) },
+                )
             }
             composable(
                 Routes.EDIT,
@@ -259,6 +297,7 @@ fun AppNav(vm: AppViewModel) {
                     navArgument("linkTo") { type = NavType.LongType; defaultValue = 0L },
                     navArgument("link") { type = NavType.StringType; defaultValue = "" },
                     navArgument("debt") { type = NavType.LongType; defaultValue = 0L },
+                    navArgument("trip") { type = NavType.LongType; defaultValue = 0L },
                 ),
                 enterTransition = { slideInVertically(tween(260)) { it / 4 } + fadeIn(tween(260)) },
                 popExitTransition = { slideOutVertically(tween(200)) { it / 4 } + fadeOut(tween(200)) },
@@ -268,7 +307,8 @@ fun AppNav(vm: AppViewModel) {
                 val linkTo = e.arguments?.getLong("linkTo")?.takeIf { it > 0 }
                 val link = e.arguments?.getString("link")?.takeIf { it.isNotEmpty() }?.let { app.wallettracker.data.LinkKind.valueOf(it) }
                 val debt = e.arguments?.getLong("debt")?.takeIf { it > 0 }
-                EditTransactionScreen(vm, id, kind, onClose = { nav.popBackStack() }, linkTo = linkTo, linkKind = link, repayDebt = debt)
+                val trip = e.arguments?.getLong("trip")?.takeIf { it > 0 }
+                EditTransactionScreen(vm, id, kind, onClose = { nav.popBackStack() }, linkTo = linkTo, linkKind = link, repayDebt = debt, presetTrip = trip)
             }
             composable(Routes.SETTINGS) {
                 SettingsScreen(

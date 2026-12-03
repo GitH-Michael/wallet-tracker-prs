@@ -27,7 +27,7 @@ class GuideTest {
             assertTrue(t.id, ctx.getString(t.body).length > 80)
         }
         app.wallettracker.ui.Tours.all.values.flatten().forEach { assertTrue(ctx.getString(it.title).isNotBlank() && ctx.getString(it.text).isNotBlank()) }
-        assertEquals(setOf("home", "entries", "charts", "settings"), app.wallettracker.ui.Tours.all.keys)
+        assertEquals(setOf("home", "entries", "charts", "trips", "settings"), app.wallettracker.ui.Tours.all.keys)
     }
 
     @Test
@@ -38,6 +38,11 @@ class GuideTest {
         assertEquals("lock", first("pin"))
         assertEquals("import", first("importare estratto conto"))
         assertEquals("transfer", first("prelievo bancomat"))
+        assertEquals("trips", first("viaggio"))
+        assertEquals("map", first("mappa delle spese"))
+        assertEquals("split_bill", first("pagamento in più categorie"))
+        assertEquals("settle", first("credito saldato"))
+        assertEquals("place", first("città del negozio"))
         assertTrue(searchGuide("zzzz") { ctx.getString(it) }.isEmpty())
     }
 }

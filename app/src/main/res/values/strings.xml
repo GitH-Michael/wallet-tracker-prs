@@ -831,7 +831,7 @@
     <string name="tour_settings_title">Settings</string>
     <string name="tour_settings_text">Accounts, categories, currencies, backups, security, looks and the full guide. At the top, a search finds any setting right away.</string>
     <string name="tour_tabs_title">The three tabs</string>
-    <string name="tour_tabs_text">Home for the overview, Entries for the full list with search and filters, Charts to see where the money goes.</string>
+    <string name="tour_tabs_text">Home for the overview, Entries for the full list with search and filters, Charts to see where the money goes, Trips for your travels.</string>
     <string name="tour_end_title">That\'s it!</string>
     <string name="tour_end_text">Entries and Charts have their own tour: it starts the first time you open them. Whenever you\'re unsure, open Settings → Guide: type what you want to do and it explains how, step by step.</string>
     <string name="tour_step_of">Step %1$d of %2$d</string>
@@ -906,7 +906,7 @@
     <string name="guide_home_title">The Home</string>
     <string name="guide_home_body">The Home is the overview of your money.\n• Total balance: all your accounts added up, converted to your main currency.\n• This month: income, spending and the difference; tap it for the monthly summary.\n• Budget, goals, credits and debts, accounts, upcoming recurring entries and latest entries: tap a panel to open it.\n• At the top: the question mark (To handle), the eye (hides amounts) and the gear (Settings).\n• The + button adds an entry.\nYou can move, resize and hide the panels in Settings → Home → Home panels.</string>
     <string name="guide_add_entry_title">Add an expense or an income</string>
-    <string name="guide_add_entry_body">1. Tap + (on the Home or in Entries).\n2. At the top, choose Expense or Income.\n3. Type the amount.\n4. Choose the category and, if there is one, the sub-category. You can create a new one on the spot with «+».\n5. Choose the account.\n6. Change the date if it isn\'t today.\n7. Optionally: place, description, Through (PayPal and similar), fee or refund.\n8. Tap Save.\nWhile you type the description, the app suggests the category and account used for similar entries: one tap fills them in.</string>
+    <string name="guide_add_entry_body">1. Tap + (on the Home or in Entries).\n2. At the top, choose Expense or Income.\n3. Type the amount.\n4. Choose the category and, if there is one, the sub-category. You can create a new one on the spot with «+».\n5. Choose the account.\n6. Change the date if it isn\'t today.\n7. Optionally: where (city and store), description, Through (PayPal and similar), trip, fee or refund.\n8. Tap Save.\nWhile you type the description, the app suggests the category and account used for similar entries: one tap fills them in.</string>
     <string name="guide_transfer_title">Move money between your accounts</string>
     <string name="guide_transfer_body">For a cash withdrawal, a card top-up or a currency exchange between two of your accounts:\n1. Tap + and choose Internal transfer.\n2. Type the amount that leaves.\n3. Choose the account it comes from and the one it goes to.\n4. If there\'s a fee, type it: it counts as spending.\n5. If the two accounts use different currencies, type how much arrived: the app works out the rate and can use it for the totals.\nA transfer is neither spending nor income: the month\'s totals don\'t change.</string>
     <string name="guide_edit_delete_title">Edit or delete an entry</string>
@@ -937,14 +937,14 @@
     <string name="guide_recurring_title">Recurring expenses and income</string>
     <string name="guide_recurring_body">Settings → Data → Recurring entries.\n• For rent, salary, subscriptions: amount, category, account, how often (week, month, year) and the first date.\n• When the date comes, the app adds the entry by itself.\n• Reminders: in Settings → Data → Entries turn on the recurring reminders for a notification on the day or the day before, at the time you choose.</string>
     <string name="guide_debts_title">Credits and debts</string>
-    <string name="guide_debts_body">Keeps track of who owes you money and whom you owe.\n1. Open the panel on the Home (or Settings → Data → Credits and debts) and tap +.\n2. Choose They owe me or I owe, the person, the amount, what for and, if you like, a due date.\n3. When you\'re paid back, tap «+ Repayment»: the entry opens already filled in. Once saved, the credit closes by itself.\n• «Settled» closes it without an entry (e.g. paid in cash).\n• Closed ones stay under «Show settled».\n• With a due date you can get a reminder every day until it\'s settled.</string>
+    <string name="guide_debts_body">Keeps track of who owes you money and whom you owe.\n1. Open the panel on the Home (or Settings → Data → Credits and debts) and tap +.\n2. Choose They owe me or I owe, the person, the amount, what for and, if you like, a due date.\n3. When you\'re paid back, tap «+ Repayment»: the entry opens already filled in. Once saved, the credit closes by itself.\n• «Settled» records the income on the account you choose and closes it (or closes it without an entry, if forgiven).\n• Closed ones stay under «Show settled».\n• With a due date you can get a reminder every day until it\'s settled.</string>
     <string name="guide_split_people_title">Split an expense or a bill with others</string>
     <string name="guide_split_people_body">Did you also pay for other people or friends (a dinner, the bill at a restaurant, a holiday home…)?\n1. Open the entry and tap «Split with others».\n2. Choose the people (and whether you pay your share too).\n3. The app proposes equal shares: you can change each one.\n4. Confirm: everyone appears in Credits and debts with what they owe you.</string>
     <string name="guide_people_title">People (address book)</string>
     <string name="guide_people_body">Settings → Data → People: the address book of who owes you money or whom you owe.\n• Add name, phone, e-mail and a note, or «Pick from the phone\'s contacts».\n• From a person you can call or send a message or an e-mail.\nThe app doesn\'t read your contacts: it only gets the one you pick.</string>
 
     <string name="guide_charts_title">Charts</string>
-    <string name="guide_charts_body">The Charts tab shows where your money goes.\n• At the top, choose the period (week, month, year or all); the arrows move back and forth.\n• The totals show income, spending and the difference for the period.\n• The pie chart shows spending by category: in the list below, tap a category to see its sub-categories or its entries.\n• The bars show spending over time, day by day or month by month.\n• «Summary», at the top, opens the month\'s report.</string>
+    <string name="guide_charts_body">The Charts tab shows where your money goes.\n• At the top, choose the period (week, month, year or all); the arrows move back and forth.\n• The totals show income, spending and the difference for the period.\n• The pie chart shows spending by category: in the list below, tap a category to see its sub-categories or its entries.\n• The bars show spending over time, day by day or month by month.\n• «Where you spent» shows on a map the cities where you spent.\n• «Summary», at the top, opens the month\'s report.</string>
     <string name="guide_summary_title">Monthly summary and Excel</string>
     <string name="guide_summary_body">• Monthly summary (on the Home tap «This month», or Settings → Export): income, spending, categories and entries of the month.\n• «Export to Excel» (Settings → Export): creates a file with all your entries, to open on a computer.</string>
 
@@ -966,4 +966,129 @@
     <string name="guide_backup_body">Your data is only on this phone: make backups.\n• Settings → Backup → «Export backup»: saves a file wherever you want.\n• «Automatic backup»: choose a folder and how often (daily or weekly); «Back up now» does it right away.\n• «Restore backup»: loads a backup file (it replaces the current data, after asking).\n• New phone: copy the file to the new phone and, at the first start, choose «Restore from a backup file».\nThe file holds all your data: keep it somewhere safe.</string>
     <string name="guide_privacy_title">Where is my data?</string>
     <string name="guide_privacy_body">• Everything stays on this phone: no account, no server, no cloud. Android\'s backup is turned off for the app.\n• No ads and no tracking: the app sends no data about you or how you use it.\n• The internet is used only to download official exchange rates, when you ask (optionally through Tor).\n• The app is free software: the code is public and anyone can check it (Settings → About → Source code).</string>
+    <!-- 2.1: where (city, country, store) -->
+    <string name="place_where">Where</string>
+    <string name="place_city">City</string>
+    <string name="place_city_hint">Where you are</string>
+    <string name="place_country">Country</string>
+    <string name="place_country_title">Country</string>
+    <string name="place_online">Online</string>
+    <string name="place_online_hint">Bought on a website or app</string>
+    <string name="place_store">Store</string>
+    <string name="place_store_hint">Shop, bar, restaurant or website</string>
+    <!-- 2.1: one payment divided into categories -->
+    <string name="parts_toggle">Divide into categories</string>
+    <string name="parts_toggle_hint">One payment, several things: e.g. ticket, drinks and food</string>
+    <string name="parts_first_none">Choose the category above</string>
+    <string name="parts_add">Add a part</string>
+    <string name="parts_first_gets">The category above gets the rest: %1$s</string>
+    <string name="parts_title">Divided into</string>
+    <string name="err_parts_none">Add at least one part, or turn off «Divide into categories».</string>
+    <string name="err_parts_amount">Every part needs an amount.</string>
+    <string name="err_parts_sum">The parts already cover the whole amount: lower one or raise the total.</string>
+    <!-- 2.1: trips -->
+    <string name="tab_trips">Trips</string>
+    <string name="trips_title">Trips</string>
+    <string name="trips_now">Now</string>
+    <string name="trips_next">Coming up</string>
+    <string name="trips_past">Past</string>
+    <string name="trips_empty">No trips yet. Create one: entries made during those days go in it by themselves.</string>
+    <string name="trip_new">New trip</string>
+    <string name="trip_edit">Edit trip</string>
+    <string name="trip_name_hint">e.g. Summer holiday</string>
+    <string name="trip_dates">Days</string>
+    <string name="trip_where">Where (optional)</string>
+    <string name="trip_currency">Currency</string>
+    <string name="trip_budget">Spending limit (optional)</string>
+    <string name="trip_limits">Limits per category (optional)</string>
+    <string name="trip_add_limit">Add a category limit</string>
+    <string name="trip_err_name">Give the trip a name.</string>
+    <string name="trip_assign_title">Entries of those days</string>
+    <plurals name="trip_assign_text">
+        <item quantity="one">There is %1$d entry in those days that isn\'t in any trip. Put it in this one?</item>
+        <item quantity="other">There are %1$d entries in those days that aren\'t in any trip. Put them in this one?</item>
+    </plurals>
+    <string name="trip_assign_yes">Put them in</string>
+    <string name="trip_assign_no">Not now</string>
+    <string name="trip_delete_title">Delete this trip?</string>
+    <string name="trip_delete_text">Its entries stay; they just won\'t be part of a trip anymore.</string>
+    <string name="trip_spent">Spent</string>
+    <string name="trip_per_day">Per day</string>
+    <string name="trip_days_done">Days</string>
+    <plurals name="trip_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="trip_tab_summary">Summary</string>
+    <string name="trip_tab_entries">Entries</string>
+    <string name="trip_by_category">By category</string>
+    <string name="trip_nothing_yet">Nothing spent on this trip yet.</string>
+    <string name="trip_no_entries">No entries in this trip yet. Add one with +.</string>
+    <string name="trip_of_limit">%1$s of %2$s</string>
+    <string name="trip_label">Trip</string>
+    <string name="trip_mark">Part of a trip</string>
+    <string name="trip_add_to">Add to a trip</string>
+    <string name="trip_none">No trip</string>
+    <string name="trip_remove">Remove from the trip</string>
+    <string name="filter_hide_trips">Hide trips</string>
+    <!-- 2.1: map of spending -->
+    <string name="map_title">Where you spent</string>
+    <string name="map_open">Open</string>
+    <string name="map_whole">Whole world</string>
+    <string name="map_zoom_in">Zoom in</string>
+    <string name="map_zoom_out">Zoom out</string>
+    <string name="map_empty">Add the city to your expenses («Where», when you add an entry) to see them here.</string>
+    <string name="map_tap_hint">Tap a dot to see what you spent there. Two fingers to zoom.</string>
+    <plurals name="map_entries">
+        <item quantity="one">%1$d entry</item>
+        <item quantity="other">%1$d entries</item>
+    </plurals>
+    <plurals name="map_unplaced">
+        <item quantity="one">%1$d city isn\'t on the map yet</item>
+        <item quantity="other">%1$d cities aren\'t on the map yet</item>
+    </plurals>
+    <string name="map_place">Place</string>
+    <string name="map_where_is">Where is %1$s?</string>
+    <string name="map_where_hint">It isn\'t in the app\'s list of places. Tap its spot on the map (zoom in with two fingers to be precise), then Save here.</string>
+    <string name="map_skip">Skip</string>
+    <string name="map_save_here">Save here</string>
+    <string name="map_fix">Wrong spot?</string>
+    <string name="about_geo_title">Places and map</string>
+    <string name="about_geo_text">Cities: GeoNames (geonames.org), CC BY 4.0. World map: Natural Earth (public domain). Both are inside the app: nothing is looked up online.</string>
+    <!-- 2.1: settling a credit records the entry -->
+    <string name="settle_title_owed">Did %1$s pay you back?</string>
+    <string name="settle_text_owed">The income is recorded on the account you choose, linked to this credit.</string>
+    <string name="settle_record_income">Record the income</string>
+    <string name="settle_title_owe">Did you pay back %1$s?</string>
+    <string name="settle_text_owe">The entry opens ready: choose the account and save, and the debt closes by itself.</string>
+    <string name="settle_record_expense">Record the payment</string>
+    <string name="settle_close_only">Close without an entry</string>
+    <!-- 2.1: tours and guide -->
+    <string name="tour_charts_map_title">The map</string>
+    <string name="tour_charts_map_text">A dot for each city where you spent, bigger where you spent more. Tap a dot for the total; two fingers to zoom.</string>
+    <string name="tour_trips_intro_title">Trips</string>
+    <string name="tour_trips_intro_text">Here you plan and follow your trips: how much you spend, day by day and by category, with your own limits.</string>
+    <string name="tour_trips_list_title">Your trips</string>
+    <string name="tour_trips_list_text">Tap a trip for its summary and its own list of entries (only that trip\'s). In the Entries tab they\'re marked with a suitcase.</string>
+    <string name="tour_trips_add_title">New trip</string>
+    <string name="tour_trips_add_text">Name, days, city and limits. Entries made during those days go into the trip by themselves; you can always change it in the entry.</string>
+    <string name="guide_place_title">Where: city, country and store</string>
+    <string name="guide_place_body">When you add an entry, «Where» has three parts:\n1. City: start typing and pick it from the suggestions (your own cities first, then the world\'s). Bought on a website or app? Choose «Online».\n2. The small box next to it is the country: the app remembers the last one you chose.\n3. Store: the shop, bar or website. Once a store has its city, choosing it again fills in the city by itself.\n• A city that isn\'t in the list is saved as you typed it; on the map the app asks you once where it is.\n• Everything is inside the app: no internet is used to look places up.</string>
+    <string name="guide_split_bill_title">One payment, several categories</string>
+    <string name="guide_split_bill_body">A single payment with different things in it (e.g. at a club: ticket, drinks and food)?\n1. Add the entry with the whole amount and choose the main category.\n2. Turn on «Divide into categories».\n3. Add a part for each other category, with its amount.\n4. The main category gets what\'s left, so the parts always make the total.\n• It stays one entry, as on the bank\'s list; charts and budgets count each part in its own category.</string>
+    <string name="guide_trips_title">Trips</string>
+    <string name="guide_trips_body">The Trips tab follows what you spend on a trip.\n1. Tap + and give it a name, the days and, if you like, the city.\n2. Set a spending limit for the whole trip and, if you want, limits per category (e.g. food, transport).\n3. Entries made during those days go into the trip by themselves (you can change it in each entry). Entries already added for those days can be put in with one tap.\n• Each trip has a Summary (spent, per day, each category with its limit) and its own Entries list, with only that trip\'s.\n• In the Entries tab, trip entries are marked with a suitcase; the filter «Hide trips» leaves them out.</string>
+    <string name="guide_settle_title">Marking a credit as settled</string>
+    <string name="guide_settle_body">In Credits and debts, tap «Settled» on a credit:\n1. Check the amount, the account the money went to and the date.\n2. Tap «Record the income»: the entry is created, linked to the credit, and the credit closes.\n• For a debt of yours, «Record the payment» opens the entry ready to save.\n• «Close without an entry» is for money that was forgiven.\n• A credit closed by hand earlier, with nothing recorded, shows «Record the income» under «Show settled»: one tap fixes it.</string>
+    <string name="guide_map_title">Map of your spending</string>
+    <string name="guide_map_body">In Charts, «Where you spent» shows the world with a dot for each city, bigger where you spent more (in the period chosen at the top).\n• Tap a dot to see the city and the total; tap a city in the list to see its entries.\n• Two fingers zoom in; «Open» shows the map full screen.\n• A city the app doesn\'t know: tap «Place», then its spot on the map. A dot in the wrong spot: tap it, then «Wrong spot?».\n• The map and the cities are inside the app: it works offline.</string>
+    <string name="store_cities_title">Cities of your stores</string>
+    <string name="store_cities_intro">Older entries have the store but not the city. Give each store its city once: all its entries without a city get it, and show on the map.</string>
+    <string name="store_cities_done">Every store has its city.</string>
+    <string name="store_cities_add">Add cities</string>
+    <string name="store_cities_ask">Where is this store? Its entries without a city will get this one.</string>
+    <plurals name="store_cities_count">
+        <item quantity="one">%1$d store without a city</item>
+        <item quantity="other">%1$d stores without a city</item>
+    </plurals>
 </resources>

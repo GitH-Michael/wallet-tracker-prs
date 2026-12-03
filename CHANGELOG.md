@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.1.0
+
+- **Trips**: a new "Trips" tab. A trip has a city, dates, a budget and limits for each category; its page shows what you spent (in total, per day and per category) and its own list of entries. Trip entries also appear in the main list with a ✈ mark, and a filter hides them.
+- **Where you spent**: in a new entry, the city (suggestions from 150,000+ towns, offline), a small Country box that remembers the last one, an "Online" switch for online purchases, and the store name below.
+- **World map** in Charts: the cities where you spent, sized by amount; tap one to see its total and open its entries. Full-screen map with zoom. A city the app doesn't know is placed once by tapping the map.
+- **One payment, several categories**: divide a receipt among categories and sub-categories; charts and budgets count each part in its own category.
+- **Credits paid back**: marking a credit as paid now records the money that came in, on the account you choose. Credits already marked as paid without an entry can be recorded from "Show settled".
+- Excel export: new columns for city, country, trip and the parts of a divided payment.
+- Guide and tours updated for the new features.
+- Backups made with this version can't be opened by older versions.
+
 ## 2.0.2
 
 - **A tour for every tab**: Entries, Charts and Settings now have their own quick tour, shown the first time you open them (Settings scrolls by itself to each part). All tours can be replayed from Settings → Guide.

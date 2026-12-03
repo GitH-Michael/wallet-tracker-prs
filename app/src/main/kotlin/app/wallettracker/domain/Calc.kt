@@ -94,23 +94,86 @@ object Calc {
     fun inOut(data: AppData, txns: List<Txn>): InOut =
         InOut(txns.sumOf { incomeMain(data, it) }, txns.sumOf { spendingMain(data, it) })
 
-    /** Spending per category in the period (main currency), biggest first. Fees appear as FEES_ID. */
-    fun spendingByCategory(data: AppData, period: Period): List<Pair<Long, Long>> {
+    /** One category's share of an entry, in the entry's currency. */
+    data class Share(val categoryId: Long?, val subcategoryId: Long?, val amount: Long)
+
+    /** An entry's category shares: each part of a bill divided into categories, or the whole entry. */
+    fun shares(t: Txn): List<Share> =
+        if (t.hasParts) t.parts.map { Share(it.categoryId, it.subcategoryId, it.amount) }
+        else listOf(Share(t.categoryId, t.subcategoryId, t.amount))
+
+    /** Spending of [txns] per category (main currency), biggest first. Fees appear as FEES_ID. */
+    fun spendingByCategory(data: AppData, txns: List<Txn>): List<Pair<Long, Long>> {
         val m = HashMap<Long, Long>()
-        for (t in data.transactions) {
-            if (!period.contains(t.date)) continue
+        for (t in txns) {
             when (t.kind) {
                 TxKind.EXPENSE -> {
                     // A fee linked to a purchase (e.g. the bank's 1% abroad) always counts under "Commissioni".
-                    val id = if (t.link == app.wallettracker.data.LinkKind.FEE) FEES_ID
-                        else t.categoryId?.takeIf { data.categoryById.containsKey(it) } ?: UNCATEGORIZED_ID
-                    m[id] = (m[id] ?: 0L) + spendingMain(data, t)
+                    if (t.link == app.wallettracker.data.LinkKind.FEE) {
+                        m[FEES_ID] = (m[FEES_ID] ?: 0L) + spendingMain(data, t)
+                    } else shares(t).forEach { s ->
+                        val id = s.categoryId?.takeIf { data.categoryById.containsKey(it) } ?: UNCATEGORIZED_ID
+                        m[id] = (m[id] ?: 0L) + data.fx.toMain(s.amount, data.currencyOf(t))
+                    }
                 }
                 TxKind.TRANSFER -> if (t.fee > 0) m[FEES_ID] = (m[FEES_ID] ?: 0L) + spendingMain(data, t)
                 TxKind.INCOME -> Unit
             }
         }
         return m.entries.filter { it.value > 0 }.sortedByDescending { it.value }.map { it.key to it.value }
+    }
+
+    /** Spending per category in the period (main currency), biggest first. Fees appear as FEES_ID. */
+    fun spendingByCategory(data: AppData, period: Period): List<Pair<Long, Long>> =
+        spendingByCategory(data, data.transactions.filter { period.contains(it.date) })
+
+    /** Expense shares of [txns] in the main currency, with their category and sub-category. */
+    private fun expenseShares(data: AppData, txns: List<Txn>): List<Share> =
+        txns.filter { it.kind == TxKind.EXPENSE && it.link != app.wallettracker.data.LinkKind.FEE }
+            .flatMap { t -> shares(t).map { it.copy(amount = data.fx.toMain(it.amount, data.currencyOf(t))) } }
+
+    // ------------------------------------------------------------------ trips
+
+    /** Where a trip stands, in the trip's currency. */
+    data class TripUse(val spent: Long, val byCategory: List<Pair<Long, Long>>, val entries: Int, val daysDone: Long, val perDay: Long)
+
+    fun tripUse(data: AppData, trip: app.wallettracker.data.Trip, today: LocalDate = LocalDate.now()): TripUse {
+        val list = data.transactions.filter { it.tripId == trip.id }
+        fun toTrip(main: Long) = if (trip.currency == data.mainCurrency) main else data.fx.fromMain(main, trip.currency)
+        // Spending in the trip's currency: straight from entries in that currency, converted otherwise.
+        val spent = list.sumOf { t -> val cur = data.currencyOf(t); if (cur == trip.currency) spending(t) else toTrip(spendingMain(data, t)) }
+        val byCat = spendingByCategory(data, list).map { (c, v) -> c to toTrip(v) }
+        val t = today.toEpochDay()
+        val done = when {
+            t < trip.startDate -> 0L
+            t > trip.endDate -> trip.days
+            else -> t - trip.startDate + 1
+        }
+        return TripUse(spent, byCat, list.size, done, if (done > 0) spent / done else 0L)
+    }
+
+    // ------------------------------------------------------------------ places
+
+    /** Spending in one city (or online), main currency. [key] = [app.wallettracker.data.WalletDb.pinKey], or "online". */
+    data class CitySpend(val key: String, val city: String, val country: String, val amount: Long, val entries: Int)
+
+    /** Spending per city in [txns] (biggest first), plus what was bought online (key "online"). */
+    fun spendingByCity(data: AppData, txns: List<Txn>): List<CitySpend> {
+        class Acc(val city: String, val country: String) { var amount = 0L; var n = 0 }
+        val m = LinkedHashMap<String, Acc>() // newest first: the latest spelling of a city is kept
+        for (t in txns) {
+            val v = spendingMain(data, t)
+            if (v <= 0) continue
+            val key = when {
+                t.online -> "online"
+                t.city.isNotBlank() -> app.wallettracker.data.WalletDb.pinKey(t.city, t.country)
+                else -> continue
+            }
+            val a = m.getOrPut(key) { Acc(if (t.online) "" else t.city.trim(), t.country) }
+            a.amount += v
+            a.n++
+        }
+        return m.map { (k, a) -> CitySpend(k, a.city, a.country, a.amount, a.n) }.sortedByDescending { it.amount }
     }
 
     /** Income and spending (main currency) for each given month. */
@@ -137,10 +200,12 @@ object Calc {
         if (data.budgets.isEmpty()) return emptyList()
         val inMonth = data.transactions.filter { month.contains(it.date) }
         val total = inMonth.sumOf { spendingMain(data, it) }
-        val expenses = inMonth.filter { it.kind == TxKind.EXPENSE }
-        val byCat = expenses.groupBy { it.categoryId }.mapValues { (_, l) -> l.sumOf { spendingMain(data, it) } }
-        val bySub = expenses.filter { it.subcategoryId != null }.groupBy { it.subcategoryId }
-            .mapValues { (_, l) -> l.sumOf { spendingMain(data, it) } }
+        // Each part of a bill divided into categories counts in its own category.
+        val shares = data.transactions.filter { month.contains(it.date) && it.kind == TxKind.EXPENSE }.flatMap { t ->
+            shares(t).map { it.copy(amount = data.fx.toMain(it.amount, data.currencyOf(t))) }
+        }
+        val byCat = shares.groupBy { it.categoryId }.mapValues { (_, l) -> l.sumOf { it.amount } }
+        val bySub = shares.filter { it.subcategoryId != null }.groupBy { it.subcategoryId }.mapValues { (_, l) -> l.sumOf { it.amount } }
         // Overall first, then each category followed by its own sub-category budgets.
         return data.budgets.sortedWith(compareBy<Budget>({ it.categoryId != null }, { it.categoryId ?: 0 }, { it.subcategoryId != null }))
             .map { b ->
@@ -157,10 +222,10 @@ object Calc {
 
     /** Spending of one category in a period, split by sub-category (null key = entries with no sub-category). */
     fun spendingBySubcategory(data: AppData, period: Period, categoryId: Long): List<Pair<Long?, Long>> =
-        data.transactions.asSequence()
-            .filter { it.kind == TxKind.EXPENSE && it.categoryId == categoryId && period.contains(it.date) }
+        expenseShares(data, data.transactions.filter { period.contains(it.date) })
+            .filter { it.categoryId == categoryId }
             .groupBy { it.subcategoryId?.takeIf { s -> data.subcategoryById.containsKey(s) } }
-            .mapValues { (_, l) -> l.sumOf { spendingMain(data, it) } }
+            .mapValues { (_, l) -> l.sumOf { it.amount } }
             .entries.filter { it.value > 0 }.sortedByDescending { it.value }.map { it.key to it.value }
 
     /** One bar of the "spending over time" chart. */

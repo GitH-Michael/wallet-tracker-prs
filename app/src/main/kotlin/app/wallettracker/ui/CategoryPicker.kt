@@ -149,6 +149,45 @@ fun CategoryFields(
     }
 }
 
+/**
+ * Category and sub-category in ONE field ("Cibo › Drinks"), for the parts of a bill divided into categories.
+ * Same menu as [CategoryFields]: picking a category that has sub-categories goes on to them.
+ */
+@Composable
+fun CompactCategoryField(
+    categories: List<Category>,
+    subcategories: List<Subcategory>,
+    categoryId: Long?,
+    subcategoryId: Long?,
+    isError: Boolean,
+    data: app.wallettracker.data.AppData?,
+    modifier: Modifier = Modifier,
+    onChange: (categoryId: Long?, subcategoryId: Long?) -> Unit,
+) {
+    val ctx = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    val category = categories.find { it.id == categoryId }
+    val sub = subcategories.find { it.id == subcategoryId && it.categoryId == categoryId }
+    val needsSub = category != null && sub == null && subcategories.any { it.categoryId == category.id }
+    Box(modifier) {
+        PickerField(
+            label = stringResource(R.string.category),
+            value = category?.let { c -> c.displayName(ctx) + (sub?.let { " › " + it.label(ctx) } ?: "") },
+            placeholder = stringResource(R.string.choose_category),
+            leading = category?.let { { IconBadge(CategoryIcons.get(it.icon), Color(it.color), size = 28.dp) } },
+            isError = isError && (category == null || needsSub),
+        ) { open = true }
+    }
+    if (open) {
+        CategoryMenu(
+            categories = categories, subcategories = subcategories, startIn = null,
+            onCreateCategory = null, onCreateSubcategory = null, data = data,
+            onPick = { c, s -> onChange(c, s); open = false },
+            onDismiss = { open = false },
+        )
+    }
+}
+
 /** Looks like a text field; tapping it opens the menu. */
 @Composable
 private fun PickerField(

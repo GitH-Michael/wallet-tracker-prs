@@ -12,7 +12,7 @@ data class XlsxLabels(
     val sheetEntries: String,
     val sheetAccounts: String,
     val sheetMonths: String,
-    /** date, type, category, sub-category, note, place, account, through (platform), to account, amount, currency, amount in main, fee, split, recurring */
+    /** date, type, category, sub-category, note, store, city, country, trip, account, through (platform), to account, amount, currency, amount in main, fee, split, categories (bill divided), recurring */
     val entryHeaders: List<String>,
     /** name, type, currency, starting balance, current balance, balance in main, archived */
     val accountHeaders: List<String>,
@@ -24,6 +24,7 @@ data class XlsxLabels(
     val yes: String,
     val no: String,
     val subcategory: (Long?) -> String = { "" },
+    val online: String = "Online",
 )
 
 /**
@@ -78,6 +79,9 @@ object ExcelExport {
                 Text(if (t.kind == TxKind.TRANSFER) "" else labels.subcategory(t.subcategoryId)),
                 Text(t.note),
                 Text(t.place),
+                Text(if (t.online) labels.online else t.city),
+                Text(t.country),
+                Text(t.tripId?.let { data.tripById[it]?.name } ?: ""),
                 Text(if (t.isSplit) t.splits.joinToString(" + ") { accName(it.accountId) } else accName(t.accountId)),
                 Text(t.viaId?.let { data.platformById[it]?.name } ?: ""),
                 Text(to),
@@ -86,12 +90,16 @@ object ExcelExport {
                 money(signedMain),
                 if (t.fee > 0) money(t.fee) else Empty,
                 Text(t.splits.joinToString("; ") { "${accName(it.accountId)}: ${BigDecimal.valueOf(it.amount, 2).toPlainString()}" }),
+                Text(if (!t.hasParts) "" else t.parts.joinToString("; ") { p ->
+                    val sub = labels.subcategory(p.subcategoryId)
+                    labels.category(p.categoryId) + (if (sub.isNotEmpty()) " › $sub" else "") + ": " + BigDecimal.valueOf(p.amount, 2).toPlainString()
+                }),
                 Text(if (t.recurringId != null) labels.yes else ""),
             )
         }
         val entries = Sheet(
             labels.sheetEntries,
-            listOf(12, 15, 20, 18, 30, 22, 18, 14, 22, 13, 8, 15, 12, 30, 10),
+            listOf(12, 15, 20, 18, 30, 22, 18, 8, 18, 18, 14, 22, 13, 8, 15, 12, 30, 34, 10),
             listOf(labels.entryHeaders.map { Text(it) }) + entryRows,
         )
 

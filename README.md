@@ -28,9 +28,12 @@ All the details are in [PRIVACY.md](PRIVACY.md).
 - **Expenses, income and transfers**, split payments across accounts, places, notes, payment platforms (PayPal and similar).
 - **Categories and sub-categories**, fully editable, with names in Italian and English (an offline translator fills in the other language).
 - **Fees and refunds linked to a purchase**, including an automatic fee for cards that charge on foreign-currency payments.
-- **Credits and debts**: who owes you and whom you owe, with an address book, due dates and reminders; split a bill with friends.
+- **One payment, several categories**: a supermarket receipt split into groceries, home and so on.
+- **Where you spent**: city and country (or "online") for each entry, with suggestions from 150,000+ towns that work offline.
+- **Trips**: a trip to a city with its own budget, limits for each category, and its own list of entries.
+- **Credits and debts**: who owes you and whom you owe, with an address book, due dates and reminders; split a bill with friends. Marking a credit as paid records the money that came in.
 - **Budgets, savings goals, recurring bills** with reminders.
-- **Charts** and a monthly summary.
+- **Charts**, a world map of the cities where you spent, and a monthly summary.
 - **Search and filters**: words, amounts, dates, categories, places, people…
 - **Bank statement import from any bank** (see below), with duplicates detected and every line reviewed before saving.
 - **Your Home, your way**: move, resize and hide the Home panels.
@@ -96,6 +99,11 @@ Bug reports, ideas and code are welcome. Please read [CONTRIBUTING.md](CONTRIBUT
 ## License
 
 Wallet Tracker is free software, released under the **GNU General Public License v3.0** (see [LICENSE](LICENSE)). You can use, study, share and modify it; copies and modified versions must stay free under the same license.
+
+The offline place data is built into the app (nothing is downloaded) with [tools/geo](tools/geo/BuildGeoAssets.java) from:
+
+- city names and positions: [GeoNames](https://www.geonames.org), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/);
+- country shapes for the map: [Natural Earth](https://www.naturalearthdata.com), public domain.
 
 ---
 

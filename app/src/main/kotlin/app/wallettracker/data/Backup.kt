@@ -10,7 +10,7 @@ import org.json.JSONObject
  */
 object Backup {
     private const val FORMAT = "wallettracker-backup"
-    private const val VERSION = 7 // 3 = sub-categories, 4 = their emoji and colour, 5 = bank import, 6 = savings goals, 7 = places
+    private const val VERSION = 8 // 3 = sub-categories, 4 = their emoji and colour, 5 = bank import, 6 = savings goals, 7 = places, 8 = cities, trips, bills divided into categories
 
     fun export(data: AppData): String {
         val root = JSONObject()
@@ -61,8 +61,26 @@ object Backup {
                     put("splits", JSONArray().apply {
                         t.splits.forEach { s -> put(JSONObject().apply { put("accountId", s.accountId); put("amount", s.amount) }) }
                     })
+                    put("city", t.city); put("country", t.country); put("online", t.online); put("tripId", t.tripId ?: JSONObject.NULL)
+                    if (t.hasParts) put("parts", JSONArray().apply {
+                        t.parts.forEach { p ->
+                            put(JSONObject().apply { put("categoryId", p.categoryId); put("subcategoryId", p.subcategoryId ?: JSONObject.NULL); put("amount", p.amount) })
+                        }
+                    })
                 })
             }
+        })
+        root.put("trips", JSONArray().apply {
+            data.trips.forEach { t ->
+                put(JSONObject().apply {
+                    put("id", t.id); put("name", t.name); put("startDate", t.startDate); put("endDate", t.endDate); put("city", t.city)
+                    put("country", t.country); put("currency", t.currency); put("budget", t.budget); put("note", t.note); put("createdAt", t.createdAt)
+                    put("limits", JSONObject().apply { t.limits.forEach { (k, v) -> put(k.toString(), v) } })
+                })
+            }
+        })
+        root.put("cityPins", JSONArray().apply {
+            data.cityPins.forEach { p -> put(JSONObject().apply { put("city", p.city); put("country", p.country); put("lat", p.lat); put("lon", p.lon) }) }
         })
         root.put("recurring", JSONArray().apply {
             data.recurring.forEach { r ->
@@ -182,6 +200,11 @@ object Backup {
                 link = if (!o.has("link") || o.isNull("link")) null else runCatching { LinkKind.valueOf(o.getString("link")) }.getOrNull(),
                 viaId = o.longOrNull("viaId"),
                 debtId = o.longOrNull("debtId"),
+                city = o.optString("city", ""), country = o.optString("country", ""), online = o.optBoolean("online"),
+                tripId = o.longOrNull("tripId"),
+                parts = o.optJSONArray("parts")?.objects()?.mapNotNull { p ->
+                    p.getLong("categoryId").takeIf { it in categoryIds }?.let { CatPart(it, sub(p.longOrNull("subcategoryId")), p.getLong("amount")) }
+                }?.takeIf { it.size > 1 } ?: emptyList(),
             )
             val refs = listOfNotNull(t.accountId, t.toAccountId) + t.splits.map { it.accountId }
             require(refs.all { it in accountIds }) { "an entry points to a missing account" }
@@ -243,15 +266,28 @@ object Backup {
                 deadline = o.longOrNull("deadline"), color = o.getInt("color"), sort = o.optInt("sort"), createdAt = o.optLong("createdAt"),
             )
         } ?: emptyList()
+        val trips = root.optJSONArray("trips")?.objects()?.map { o ->
+            val lim = o.optJSONObject("limits")
+            Trip(
+                id = o.getLong("id"), name = o.getString("name"), startDate = o.getLong("startDate"), endDate = o.getLong("endDate"),
+                city = o.optString("city"), country = o.optString("country"), currency = o.optString("currency", main),
+                budget = o.optLong("budget"), note = o.optString("note"), createdAt = o.optLong("createdAt"),
+                limits = lim?.keys()?.asSequence()?.mapNotNull { k -> k.toLongOrNull()?.takeIf { it in categoryIds }?.let { it to lim.getLong(k) } }?.toMap() ?: emptyMap(),
+            )
+        } ?: emptyList()
+        val tripIds = trips.map { it.id }.toSet()
+        val pins = root.optJSONArray("cityPins")?.objects()?.map { o -> CityPin(o.getString("city"), o.optString("country"), o.getDouble("lat"), o.getDouble("lon")) } ?: emptyList()
         return AppData(
             accounts, categories, txns, main, rates, budgets, recurring, loaded = true,
             subcategories = subcategories, importRules = rules, inbox = inbox, goals = goals, platforms = platforms, people = people, debts = debts,
+            trips = trips, cityPins = pins,
         ).let { d ->
-            // A link or platform pointing to something not in the file is simply dropped.
+            // A link, platform or trip pointing to something not in the file is simply dropped.
             d.copy(transactions = d.transactions.map { t ->
                 t.copy(
                     linkedTo = t.linkedTo?.takeIf { it in txnIds }, link = t.link?.takeIf { t.linkedTo in txnIds },
                     viaId = t.viaId?.takeIf { it in platformIds }, debtId = t.debtId?.takeIf { it in debtIds },
+                    tripId = t.tripId?.takeIf { it in tripIds },
                 )
             })
         }

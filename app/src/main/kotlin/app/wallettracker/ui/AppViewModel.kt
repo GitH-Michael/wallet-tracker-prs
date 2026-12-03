@@ -39,6 +39,8 @@ import app.wallettracker.data.Defaults
 import app.wallettracker.data.Recurring
 import app.wallettracker.data.AppTheme
 import app.wallettracker.data.Txn
+import app.wallettracker.data.Geo
+import app.wallettracker.data.LinkKind
 import app.wallettracker.domain.Period
 import app.wallettracker.domain.PeriodType
 import app.wallettracker.domain.TxFilter
@@ -140,6 +142,34 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             autoUpdateRates()
             Reminders.schedule(app, prefs)
         }
+        // The world's cities, for quick suggestions while typing a place (offline, loads once).
+        viewModelScope.launch(Dispatchers.Default) { runCatching { Geo.loadCities(app) } }
+    }
+
+    // ----- places and trips -----
+    /** The country for a new entry: the last one chosen, else the phone's own. */
+    fun lastCountry(): String = prefs.lastCountry.ifBlank { java.util.Locale.getDefault().country.takeIf { it.length == 2 } ?: "" }
+    fun setLastCountry(cc: String) { if (cc.length == 2) prefs.lastCountry = cc }
+    suspend fun saveTrip(t: app.wallettracker.data.Trip): Long = repo.saveTrip(t)
+    fun deleteTrip(id: Long) = repo.deleteTrip(id)
+    fun setTrip(ids: Collection<Long>, tripId: Long?) = repo.setTrip(ids, tripId)
+    fun saveCityPin(p: app.wallettracker.data.CityPin) = repo.saveCityPin(p)
+    fun setStoreCity(store: String, city: String, country: String, online: Boolean) = repo.setStoreCity(store, city, country, online)
+
+    /**
+     * Someone paid back what they owed (from "Saldato"): records the money coming in on [accountId], as a
+     * refund (linked to the shared purchase, if any), so the balance and the entries are right.
+     */
+    fun settleCredit(d: app.wallettracker.data.Debt, accountId: Long, amount: Long, date: Long) {
+        val data = data.value
+        val origin = d.originTxnId?.takeIf { data.txnById.containsKey(it) }
+        val entry = Txn(
+            kind = TxKind.INCOME, date = date, amount = amount, accountId = accountId,
+            categoryId = data.categories.firstOrNull { it.key == "refunds" && !it.archived }?.id,
+            note = data.personById[d.personId]?.name.orEmpty(),
+            linkedTo = origin, link = if (origin != null) LinkKind.REFUND else null,
+        )
+        repo.settleDebt(d, entry)
     }
 
     // ----- reminders for recurring entries -----

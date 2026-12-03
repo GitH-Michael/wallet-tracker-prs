@@ -41,6 +41,9 @@ import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Percent
 import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.LocationCity
+import androidx.compose.material.icons.rounded.Luggage
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.SyncAlt
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -400,6 +403,14 @@ private fun ActiveFilterChips(data: AppData, filter: TxFilter, onChange: (TxFilt
             RemovableChip(text) { onChange(filter.copy(from = null, to = null)) }
         }
         filter.places.forEach { p -> RemovableChip(p) { onChange(filter.copy(places = filter.places - p)) } }
+        val onlineLabel = stringResource(R.string.place_online)
+        filter.cities.forEach { k ->
+            val label = if (k == "online") onlineLabel else data.transactions.firstOrNull { !it.online && it.city.isNotBlank() && app.wallettracker.data.WalletDb.pinKey(it.city, it.country) == k }
+                ?.let { app.wallettracker.data.Geo.flag(it.country) + " " + it.city.trim() } ?: k.substringBefore('|')
+            RemovableChip(label) { onChange(filter.copy(cities = filter.cities - k)) }
+        }
+        filter.trips.forEach { id -> RemovableChip("✈ " + (data.tripById[id]?.name ?: "?")) { onChange(filter.copy(trips = filter.trips - id)) } }
+        if (filter.hideTrips) RemovableChip(stringResource(R.string.filter_hide_trips)) { onChange(filter.copy(hideTrips = false)) }
         filter.platforms.forEach { id ->
             RemovableChip(stringResource(R.string.via) + ": " + (data.platformById[id]?.name ?: "?")) { onChange(filter.copy(platforms = filter.platforms - id)) }
         }
@@ -549,8 +560,33 @@ internal fun FilterContent(data: AppData, filter: TxFilter, onChange: (TxFilter)
                 data.transactions.map { it.place.trim() }.filter { it.isNotEmpty() }
                     .groupBy { it.lowercase() }.values.sortedByDescending { it.size }.map { it.first() }
             }
+            // ---- cities (and "online"), most used first
+            val onlineLabel = stringResource(R.string.place_online)
+            val cities = remember(data) { Calc.spendingByCity(data, data.transactions).map { it.key to (if (it.key == "online") onlineLabel else app.wallettracker.data.Geo.flag(it.country) + " " + it.city) } }
+            if (cities.isNotEmpty() || filter.cities.isNotEmpty()) {
+                DropdownField(
+                    stringResource(R.string.place_city), summaryOf(cities.filter { it.first in filter.cities }.map { it.second }),
+                    filter.cities.isNotEmpty(), Icons.Rounded.LocationCity,
+                ) {
+                    cities.forEach { (key, label) -> CheckItem(label, key in filter.cities) { onChange(filter.copy(cities = filter.cities.toggle(key))) } }
+                }
+            }
+            // ---- trips: only some trips, or hide them all
+            if (data.trips.isNotEmpty()) {
+                val tripText = when {
+                    filter.hideTrips -> stringResource(R.string.filter_hide_trips)
+                    else -> summaryOf(data.trips.filter { it.id in filter.trips }.map { it.name })
+                }
+                DropdownField(stringResource(R.string.trips_title), tripText, filter.trips.isNotEmpty() || filter.hideTrips, Icons.Rounded.Luggage) {
+                    CheckItem(stringResource(R.string.filter_hide_trips), filter.hideTrips) { onChange(filter.copy(hideTrips = !filter.hideTrips, trips = emptySet())) }
+                    HorizontalDivider()
+                    data.trips.forEach { t ->
+                        CheckItem(t.name, t.id in filter.trips) { onChange(filter.copy(trips = filter.trips.toggle(t.id), hideTrips = false)) }
+                    }
+                }
+            }
             if (places.isNotEmpty() || filter.places.isNotEmpty()) {
-                DropdownField(stringResource(R.string.place), summaryOf(filter.places.toList()), filter.places.isNotEmpty(), Icons.Rounded.Place) {
+                DropdownField(stringResource(R.string.place_store), summaryOf(filter.places.toList()), filter.places.isNotEmpty(), Icons.Rounded.Storefront) {
                     (filter.places.filter { p -> places.none { it.equals(p, true) } } + places).forEach { p ->
                         val on = filter.places.any { it.equals(p, ignoreCase = true) }
                         CheckItem(p, on) {

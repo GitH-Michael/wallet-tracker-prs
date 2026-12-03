@@ -34,12 +34,19 @@ data class TxFilter(
     /** People: entries that repay their credits/debts, and the purchases split with them. */
     val people: Set<Long> = emptySet(),
     val links: Set<LinkFilter> = emptySet(),
+    /** Cities, as [app.wallettracker.data.WalletDb.pinKey] keys, or "online". */
+    val cities: Set<String> = emptySet(),
+    /** Trips: only their entries. */
+    val trips: Set<Long> = emptySet(),
+    /** Hide the entries that belong to a trip. */
+    val hideTrips: Boolean = false,
 ) {
     /** Number of active filters (search text not counted), for the badge on the filter button. */
     val count: Int
         get() = listOf(
             kinds.isNotEmpty(), accounts.isNotEmpty(), categories.isNotEmpty() || subcategories.isNotEmpty(), from != null || to != null,
-            places.isNotEmpty(), platforms.isNotEmpty(), people.isNotEmpty(), links.isNotEmpty(),
+            places.isNotEmpty(), platforms.isNotEmpty(), people.isNotEmpty(), links.isNotEmpty(), cities.isNotEmpty(),
+            trips.isNotEmpty() || hideTrips,
         ).count { it }
 
     val isActive: Boolean get() = count > 0 || query.isNotBlank()
@@ -65,13 +72,21 @@ data class TxFilter(
         if (accounts.isNotEmpty() && accounts.none { t.involves(it) }) return false
         if (categories.isNotEmpty() || subcategories.isNotEmpty()) {
             val fee = isFee(t)
-            val byCategory = if (fee) FEES_ID in categories else t.categoryId != null && t.categoryId in categories
-            val bySub = !fee && t.subcategoryId != null && t.subcategoryId in subcategories
-            if (!byCategory && !bySub) return false
+            // A bill divided into categories matches if any of its parts does.
+            val ok = if (fee) FEES_ID in categories else Calc.shares(t).any { s ->
+                (s.categoryId != null && s.categoryId in categories) || (s.subcategoryId != null && s.subcategoryId in subcategories)
+            }
+            if (!ok) return false
         }
         if (from != null && t.date < from) return false
         if (to != null && t.date > to) return false
         if (places.isNotEmpty() && places.none { it.equals(t.place.trim(), ignoreCase = true) }) return false
+        if (cities.isNotEmpty()) {
+            val key = if (t.online) "online" else if (t.city.isBlank()) "" else app.wallettracker.data.WalletDb.pinKey(t.city, t.country)
+            if (key !in cities) return false
+        }
+        if (hideTrips && t.tripId != null) return false
+        if (trips.isNotEmpty() && (t.tripId == null || t.tripId !in trips)) return false
         if (platforms.isNotEmpty() && (t.viaId == null || t.viaId !in platforms)) return false
         if (people.isNotEmpty() && peopleOf(t).none { it in people }) return false
         if (links.isNotEmpty()) {
@@ -89,9 +104,11 @@ data class TxFilter(
             val haystack = buildString {
                 append(t.note).append(' ')
                 append(t.place).append(' ')
+                append(t.city).append(' ')
                 append(platformName(t.viaId)).append(' ')
                 append(categoryName(if (isFee(t) && t.kind != TxKind.TRANSFER) FEES_ID else t.categoryId)).append(' ')
                 append(subcategoryName(t.subcategoryId)).append(' ')
+                if (t.hasParts) t.parts.drop(1).forEach { append(categoryName(it.categoryId)).append(' ').append(subcategoryName(it.subcategoryId)).append(' ') }
                 append(accountName(t.accountId)).append(' ')
                 append(accountName(t.toAccountId)).append(' ')
                 t.splits.forEach { append(accountName(it.accountId)).append(' ') }
@@ -119,6 +136,7 @@ data class TxFilter(
                 t.amountIn?.let { add(kotlin.math.abs(it)) }
                 if (t.fee > 0) add(t.fee)
                 t.splits.forEach { add(kotlin.math.abs(it.amount)) }
+                if (t.hasParts) t.parts.forEach { add(it.amount) }
             }
             val parts = w.split(',', '.')
             return if (parts.size == 2) {

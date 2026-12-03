@@ -150,6 +150,37 @@ data class Platform(val id: Long = 0, val name: String, val sort: Int = 0)
 /** One account's share of a split entry. */
 data class SplitPart(val accountId: Long, val amount: Long)
 
+/**
+ * One category's share of a bill divided into categories (e.g. a club: ticket, drinks, food), in the
+ * entry's currency. The shares add up to the entry's amount; charts and budgets count each one apart.
+ */
+data class CatPart(val categoryId: Long, val subcategoryId: Long?, val amount: Long)
+
+/**
+ * A trip or holiday: its entries ([Txn.tripId]) get their own list and summary. [budget] is the total
+ * limit and [limits] the limit of each category (category id → amount), both in [currency] cents (0 = none).
+ * [city]/[country] are where it is (optional).
+ */
+data class Trip(
+    val id: Long = 0,
+    val name: String,
+    val startDate: Long,
+    val endDate: Long,
+    val city: String = "",
+    val country: String = "",
+    val currency: String,
+    val budget: Long = 0,
+    val limits: Map<Long, Long> = emptyMap(),
+    val note: String = "",
+    val createdAt: Long = 0,
+) {
+    fun covers(day: Long): Boolean = day in startDate..endDate
+    val days: Long get() = (endDate - startDate + 1).coerceAtLeast(1)
+}
+
+/** Where a city typed by hand is on the map, when the built-in world list doesn't know it. */
+data class CityPin(val city: String, val country: String, val lat: Double, val lon: Double)
+
 data class Txn(
     val id: Long = 0,
     val kind: TxKind,
@@ -175,7 +206,7 @@ data class Txn(
     val subcategoryId: Long? = null,
     /** Set when the entry came from a bank statement: the bank line's id, so it's never imported twice. */
     val importRef: String? = null,
-    /** Where it was bought: a shop, a place, or an online store ("" = not given). */
+    /** The store (shop, bar, website…) where it was bought ("" = not given). Its city is [city]. */
     val place: String = "",
     /** This entry is a fee or a refund belonging to another entry (its id), e.g. the bank's 1% on a purchase abroad. */
     val linkedTo: Long? = null,
@@ -184,8 +215,19 @@ data class Txn(
     val viaId: Long? = null,
     /** This entry repays a debt (someone paying the user back, or the user paying someone back). */
     val debtId: Long? = null,
+    /** The city, as typed (suggested from the world list or the user's own cities); "" = not given. */
+    val city: String = "",
+    /** ISO country code of [city] ("BR", "IT"); "" = not given. */
+    val country: String = "",
+    /** Bought online (a website or an app): no city. */
+    val online: Boolean = false,
+    /** The trip it belongs to. */
+    val tripId: Long? = null,
+    /** A bill divided into categories: each category's share ([categoryId] is the first one's). */
+    val parts: List<CatPart> = emptyList(),
 ) {
     val isSplit: Boolean get() = splits.isNotEmpty()
+    val hasParts: Boolean get() = parts.size > 1
     val received: Long get() = amountIn ?: amount
 
     /** True if the entry touches the given account in any way. */
@@ -259,8 +301,14 @@ data class AppData(
     val platforms: List<Platform> = emptyList(),
     val people: List<Person> = emptyList(),
     val debts: List<Debt> = emptyList(),
+    val trips: List<Trip> = emptyList(),
+    val cityPins: List<CityPin> = emptyList(),
 ) {
     val personById: Map<Long, Person> by lazy { people.associateBy { it.id } }
+    val tripById: Map<Long, Trip> by lazy { trips.associateBy { it.id } }
+
+    /** The trip going on on [day] (the most recently started one if they overlap), or null. */
+    fun tripOn(day: Long): Trip? = trips.filter { it.covers(day) }.maxByOrNull { it.startDate }
 
     /** Already repaid on a debt, in its currency: the entries that repay it. */
     fun debtPaid(d: Debt): Long = transactions.filter { it.debtId == d.id }.sumOf { t ->

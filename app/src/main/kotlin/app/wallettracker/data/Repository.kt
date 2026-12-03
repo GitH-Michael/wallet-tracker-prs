@@ -68,6 +68,7 @@ class Repository(private val context: Context, private val db: WalletDb) {
         db.inTransaction { tx ->
             gone.forEach { t ->
                 tx.delete("split_parts", "tx_id=?", arrayOf(t.id.toString()))
+                tx.delete("category_parts", "tx_id=?", arrayOf(t.id.toString()))
                 tx.delete("transactions", "id=?", arrayOf(t.id.toString()))
                 tx.execSQL("UPDATE transactions SET linked_to = NULL, link_kind = NULL WHERE linked_to = ?", arrayOf<Any>(t.id))
             }
@@ -279,6 +280,27 @@ class Repository(private val context: Context, private val db: WalletDb) {
     fun deletePerson(id: Long) = write { db.deletePerson(id) }
     fun saveDebt(d: Debt) = write { db.upsertDebt(d) }
     fun deleteDebt(id: Long) = write { db.deleteDebt(id) }
+
+    /**
+     * A credit/debt was paid: records [entry] (which repays it), and a debt that had been closed by hand
+     * goes back to "open", so the entry is what closes it.
+     */
+    fun settleDebt(d: Debt, entry: Txn) = write {
+        db.upsertTxn(entry.copy(debtId = d.id))
+        if (d.closed) db.upsertDebt(d.copy(closed = false))
+    }
+
+    // ----- trips -----
+    /** Saves a trip and returns its id. */
+    suspend fun saveTrip(t: Trip): Long = withContext(Dispatchers.IO) {
+        mutex.withLock { val id = db.upsertTrip(t); reload(); id }
+    }
+    fun deleteTrip(id: Long) = write { db.deleteTrip(id) }
+    fun setTrip(ids: Collection<Long>, tripId: Long?) = write { db.setTrip(ids, tripId) }
+
+    // ----- places -----
+    fun saveCityPin(p: CityPin) = write { db.upsertCityPin(p) }
+    fun setStoreCity(store: String, city: String, country: String, online: Boolean) = write { db.setStoreCity(store, city, country, online) }
 
     /** Splits a purchase: each person owes their share (person id -> cents). One debt per person, linked to the purchase. */
     fun splitExpense(txnId: Long, shares: Map<Long, Long>, dueDate: Long?) = write {

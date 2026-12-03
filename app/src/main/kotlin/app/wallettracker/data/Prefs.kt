@@ -153,6 +153,11 @@ class Prefs(context: Context) {
         get() = sp.getLong("last_debt_alert_day", 0L)
         set(v) = sp.edit().putLong("last_debt_alert_day", v).apply()
 
+    /** The country chosen last in a new entry (the user doesn't move often): "" = the phone's own country. */
+    var lastCountry: String
+        get() = sp.getString("last_country", "").orEmpty()
+        set(v) = sp.edit().putString("last_country", v).apply()
+
     /** Download the rates through Tor (the Orbot app), so nobody can see the phone fetched them. */
     private val _ratesViaTor = MutableStateFlow(sp.getBoolean("rates_via_tor", false))
     val ratesViaTor: StateFlow<Boolean> = _ratesViaTor.asStateFlow()

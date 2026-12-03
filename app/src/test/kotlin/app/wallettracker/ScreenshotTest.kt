@@ -79,6 +79,16 @@ import app.wallettracker.ui.screens.TransactionsScreen
 import app.wallettracker.ui.theme.WalletTheme
 import app.wallettracker.ui.theme.neonStyle
 import androidx.compose.ui.graphics.Color
+import app.wallettracker.data.CatPart
+import app.wallettracker.data.Geo
+import app.wallettracker.data.Trip
+import app.wallettracker.domain.Period
+import app.wallettracker.domain.PeriodType
+import app.wallettracker.ui.screens.MapScreen
+import app.wallettracker.ui.screens.StoreCitiesScreen
+import app.wallettracker.ui.screens.TripEditScreen
+import app.wallettracker.ui.screens.TripScreen
+import app.wallettracker.ui.screens.TripsScreen
 import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -485,19 +495,16 @@ class ScreenshotTest {
         compose.onRoot().captureRoboImage("build/screenshots/21_done_mid.png")
     }
 
-    /** The place field: suggestions show only after 3 letters and a short pause. */
+    /** The store field: stores used before are suggested right away, while typing (quick, no waiting). */
     @Test
     fun place_suggestions() {
         withSampleData()
         shot("22_place_empty") { EditTransactionScreen(vm, 0, TxKind.EXPENSE, {}) }
-        compose.onNodeWithText("Luogo (facoltativo)").performScrollTo().performTextInput("pi")
-        compose.mainClock.advanceTimeBy(2_000)
-        val afterTwo = compose.onAllNodesWithText("Pizzeria Da Michele").fetchSemanticsNodes().size
-        compose.onNodeWithText("pi").performTextInput("z")
+        compose.onNodeWithText("Negozio").performScrollTo().performTextInput("pi")
+        compose.waitForIdle()
         capture("22_place_suggestions")
-        val afterThree = compose.onAllNodesWithText("Pizzeria Da Michele").fetchSemanticsNodes().size
-        org.junit.Assert.assertEquals("no suggestion after 2 letters", 0, afterTwo)
-        org.junit.Assert.assertEquals("one suggestion after 3 letters and a pause", 1, afterThree)
+        val afterTwo = compose.onAllNodesWithText("Pizzeria Da Michele").fetchSemanticsNodes().size
+        org.junit.Assert.assertEquals("suggested after 2 letters", 1, afterTwo)
     }
 
     /** New entry opened from a purchase's details to add its fee: linked card, 1% / 1.5% / 2%, "through" chips. */
@@ -829,5 +836,135 @@ class ScreenshotTest {
         capture("20_setup_10_backup")
         next()
         capture("20_setup_11_ready")
+    }
+
+    // ---------------------------------------------------------------- 2.1: trips, places, bills divided, map, settling
+
+    /** Sample data plus trips, cities (one not in the world list), an online purchase and a club bill divided into categories. */
+    private fun withTrips() {
+        withSampleData()
+        Geo.loadCities(app)
+        Geo.world(app)
+        val d = app.repo.data.value
+        val t0 = LocalDate.now().toEpochDay()
+        val cat = { key: String -> d.categories.first { it.key == key }.id }
+        val sub = { name: String -> d.subcategories.first { it.name == name }.id }
+        val card = d.accounts[1].id
+        val trips = listOf(
+            Trip(1, "Weekend a Lisbona", t0 - 2, t0 + 1, "Lisboa", "PT", "EUR", budget = 40_000, limits = mapOf(cat("food") to 8_000L, cat("leisure") to 6_000L)),
+            Trip(2, "Barcellona", t0 + 20, t0 + 24, "Barcelona", "ES", "EUR", budget = 60_000),
+            Trip(3, "Porto", t0 - 60, t0 - 57, "Porto", "PT", "EUR"),
+        )
+        val txns = d.transactions.map { t ->
+            when (t.place) {
+                "Trattoria da Mario" -> t.copy(city = "Lisboa", country = "PT", tripId = 1)
+                "Lidl Centro" -> t.copy(city = "Lisboa", country = "PT", tripId = 1)
+                "Pizzeria Da Michele" -> t.copy(city = "Porto", country = "PT")
+                "Zalando" -> t.copy(online = true)
+                else -> t
+            }
+        } + listOf(
+            Txn(500, TxKind.EXPENSE, t0 - 1, 10_000, cat("leisure"), card, note = "Serata al club", createdAt = 5_000, place = "Club Lux", city = "Lisboa", country = "PT", tripId = 1,
+                subcategoryId = sub("Club / Eventi"),
+                parts = listOf(
+                    CatPart(cat("leisure"), sub("Club / Eventi"), 5_000),
+                    CatPart(cat("food"), sub("Bar"), 3_000),
+                    CatPart(cat("food"), sub("Fast Food"), 2_000),
+                )),
+            Txn(501, TxKind.EXPENSE, t0 - 58, 3_400, cat("food"), card, note = "Cena", createdAt = 5_001, place = "Tasca", city = "Porto", country = "PT", tripId = 3),
+            Txn(502, TxKind.EXPENSE, t0 - 20, 1_500, cat("groceries"), card, createdAt = 5_002, place = "Mercearia", city = "Vila Inventata", country = "PT"),
+        )
+        runBlocking { app.repo.replaceAll(d.copy(trips = trips, transactions = txns.sortedWith(compareByDescending<Txn> { it.date }.thenByDescending { it.createdAt }))) }
+        vm = AppViewModel(app)
+    }
+
+    /** Several screens in one test: the content is set once, then swapped. */
+    private fun swap(name: String, theme: AppTheme = AppTheme.LIME, content: @Composable () -> Unit) {
+        enScreen.value = content
+        if (!enContentSet) {
+            enContentSet = true
+            compose.setContent {
+                WalletTheme(theme, followPhone = false, privacy = false) { Surface(color = MaterialTheme.colorScheme.background) { enScreen.value() } }
+            }
+        }
+        capture(name)
+    }
+
+    /** The map loads its shapes and cities off the main thread: give them a moment before the picture. */
+    private fun settleMap() {
+        repeat(3) {
+            Thread.sleep(400)
+            compose.mainClock.advanceTimeBy(500)
+            compose.waitForIdle()
+        }
+    }
+
+    @Test
+    fun trips_screens() {
+        withTrips()
+        swap("30_trips") { TripsScreen(vm, {}, {}) }
+        swap("31_trip_summary") { TripScreen(vm, 1, {}, {}, {}, {}) }
+        swap("32_trip_entries") { TripScreen(vm, 1, {}, {}, {}, {}, startTab = 1) }
+        swap("33_trip_edit") { TripEditScreen(vm, 1, {}, {}) }
+        swap("34_trips_tab") { AppNav(vm) }
+        compose.onNodeWithText("Viaggi").performClick()
+        capture("34_trips_tab")
+    }
+
+    @Test
+    fun place_fields() {
+        withTrips()
+        shot("35_add_where") { EditTransactionScreen(vm, 0, TxKind.EXPENSE, {}) }
+        compose.onNodeWithText("Dove").performScrollTo()
+        capture("35_add_where")
+        compose.onNodeWithText("Città").performTextInput("lis")
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onAllNodesWithText("Lisboa")[0].performScrollTo()
+        capture("36_city_suggestions")
+    }
+
+    @Test
+    fun bill_divided() {
+        withTrips()
+        swap("37_bill_divided") { EditTransactionScreen(vm, 500, null, {}) }
+        compose.onNodeWithText("Aggiungi una parte").performScrollTo()
+        capture("37_bill_divided")
+        val d = app.repo.data.value
+        swap("38_bill_details") { TxDetailsContent(d.txnById.getValue(500), d, onEdit = {}) }
+    }
+
+    @Test
+    fun spending_map() {
+        withTrips()
+        vm.chartPeriod.value = Period(PeriodType.ALL)
+        shot("39_charts_map") { ChartsScreen(vm, {}) }
+        settleMap()
+        compose.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToNode(androidx.compose.ui.test.hasText("Dove hai speso"))
+        settleMap()
+        capture("39_charts_map")
+    }
+
+    @Test
+    fun spending_map_full() {
+        withTrips()
+        vm.chartPeriod.value = Period(PeriodType.ALL)
+        shot("40_map") { MapScreen(vm, false, {}, {}) }
+        settleMap()
+        capture("40_map")
+    }
+
+    @Test
+    fun spending_map_pin() {
+        withTrips()
+        vm.chartPeriod.value = Period(PeriodType.ALL)
+        shot("41_map_pin", AppTheme.NEON) { MapScreen(vm, true, {}, {}) }
+        settleMap()
+        capture("41_map_pin")
+    }
+
+    @Test
+    fun store_cities() {
+        withTrips()
+        shot("42_store_cities") { StoreCitiesScreen(vm) {} }
     }
 }

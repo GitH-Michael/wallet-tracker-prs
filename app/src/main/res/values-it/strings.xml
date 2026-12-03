@@ -828,7 +828,7 @@
     <string name="tour_settings_title">Impostazioni</string>
     <string name="tour_settings_text">Conti, categorie, valute, backup, sicurezza, aspetto e la guida completa. In alto c\'è una ricerca per trovare subito ogni impostazione.</string>
     <string name="tour_tabs_title">Le tre schede</string>
-    <string name="tour_tabs_text">Home per il riepilogo, Movimenti per l\'elenco completo con ricerca e filtri, Grafici per vedere dove vanno i soldi.</string>
+    <string name="tour_tabs_text">Home per il riepilogo, Movimenti per l\'elenco completo con ricerca e filtri, Grafici per vedere dove vanno i soldi, Viaggi per i tuoi viaggi.</string>
     <string name="tour_end_title">Tutto qui!</string>
     <string name="tour_end_text">Movimenti e Grafici hanno il loro giro: parte la prima volta che li apri. Per qualsiasi dubbio apri Impostazioni → Guida: scrivi cosa vuoi fare e ti spiega come, passo per passo.</string>
     <string name="tour_step_of">Passo %1$d di %2$d</string>
@@ -903,7 +903,7 @@
     <string name="guide_home_title">La Home</string>
     <string name="guide_home_body">La Home è il riepilogo dei tuoi soldi.\n• Saldo totale: la somma di tutti i conti, convertita nella valuta principale.\n• Questo mese: entrate, uscite e differenza; toccalo per il riepilogo del mese.\n• Budget, obiettivi, crediti e debiti, conti, prossimi ricorrenti e ultimi movimenti: tocca un pannello per aprirlo.\n• In alto: il punto di domanda (Da gestire), l\'occhio (nasconde gli importi) e l\'ingranaggio (Impostazioni).\n• Il tasto + aggiunge un movimento.\nPuoi spostare, ridimensionare e nascondere i pannelli in Impostazioni → Home → Pannelli della Home.</string>
     <string name="guide_add_entry_title">Aggiungere una spesa o un\'entrata</string>
-    <string name="guide_add_entry_body">1. Tocca + (in Home o in Movimenti).\n2. In alto scegli Spesa o Entrata.\n3. Scrivi l\'importo.\n4. Scegli la categoria e, se c\'è, la sottocategoria. Puoi crearne una nuova al momento con «+».\n5. Scegli il conto.\n6. Cambia la data se non è oggi.\n7. Se vuoi: luogo, descrizione, Tramite (PayPal e simili), commissione o rimborso.\n8. Tocca Salva.\nMentre scrivi la descrizione, l\'app propone la categoria e il conto usati per movimenti simili: un tocco e sono compilati.</string>
+    <string name="guide_add_entry_body">1. Tocca + (in Home o in Movimenti).\n2. In alto scegli Spesa o Entrata.\n3. Scrivi l\'importo.\n4. Scegli la categoria e, se c\'è, la sottocategoria. Puoi crearne una nuova al momento con «+».\n5. Scegli il conto.\n6. Cambia la data se non è oggi.\n7. Se vuoi: dove (città e negozio), descrizione, Tramite (PayPal e simili), viaggio, commissione o rimborso.\n8. Tocca Salva.\nMentre scrivi la descrizione, l\'app propone la categoria e il conto usati per movimenti simili: un tocco e sono compilati.</string>
     <string name="guide_transfer_title">Spostare soldi tra i tuoi conti</string>
     <string name="guide_transfer_body">Per un prelievo al bancomat, una ricarica della carta o un cambio di valuta tra due tuoi conti:\n1. Tocca + e scegli Trasferimento interno.\n2. Scrivi l\'importo che esce.\n3. Scegli il conto di partenza e quello di arrivo.\n4. Se c\'è una commissione, scrivila: conta come spesa.\n5. Se i due conti hanno valute diverse, scrivi quanto è arrivato: l\'app calcola il cambio e può usarlo per i totali.\nUn trasferimento non è né una spesa né un\'entrata: i totali del mese non cambiano.</string>
     <string name="guide_edit_delete_title">Modificare o eliminare un movimento</string>
@@ -934,14 +934,14 @@
     <string name="guide_recurring_title">Spese ed entrate ricorrenti</string>
     <string name="guide_recurring_body">Impostazioni → Dati → Movimenti ricorrenti.\n• Per affitto, stipendio, abbonamenti: importo, categoria, conto, ogni quanto (settimana, mese, anno) e la prima data.\n• Quando arriva la data, l\'app aggiunge il movimento da sola.\n• Promemoria: in Impostazioni → Dati → Movimenti accendi «Promemoria dei ricorrenti» per una notifica il giorno stesso o quello prima, all\'ora che scegli.</string>
     <string name="guide_debts_title">Crediti e debiti</string>
-    <string name="guide_debts_body">Tiene traccia di chi ti deve soldi e a chi li devi tu.\n1. Apri il pannello in Home (o Impostazioni → Dati → Crediti e debiti) e tocca +.\n2. Scegli Mi deve o Devo io, la persona, l\'importo, il motivo e, se vuoi, una scadenza.\n3. Quando ti restituiscono i soldi tocca «+ Rimborso»: si apre il movimento già compilato. Salvato, il credito si chiude da solo.\n• «Saldato» lo chiude senza un movimento (es. pagato in contanti).\n• I chiusi restano in «Mostra saldati».\n• Con una scadenza puoi ricevere un avviso ogni giorno finché non è saldato.</string>
+    <string name="guide_debts_body">Tiene traccia di chi ti deve soldi e a chi li devi tu.\n1. Apri il pannello in Home (o Impostazioni → Dati → Crediti e debiti) e tocca +.\n2. Scegli Mi deve o Devo io, la persona, l\'importo, il motivo e, se vuoi, una scadenza.\n3. Quando ti restituiscono i soldi tocca «+ Rimborso»: si apre il movimento già compilato. Salvato, il credito si chiude da solo.\n• «Saldato» registra l\'entrata sul conto che scegli e lo chiude (o lo chiude senza movimento, se lasciato perdere).\n• I chiusi restano in «Mostra saldati».\n• Con una scadenza puoi ricevere un avviso ogni giorno finché non è saldato.</string>
     <string name="guide_split_people_title">Dividere una spesa o il conto con altri</string>
     <string name="guide_split_people_body">Hai pagato tu anche per altre persone o per gli amici (una cena, il conto al ristorante, una casa vacanze…)?\n1. Apri il movimento e tocca «Dividi con altri».\n2. Scegli le persone (e se paghi anche tu la tua parte).\n3. L\'app propone parti uguali: puoi cambiarle una per una.\n4. Conferma: ognuno compare in Crediti e debiti con quello che ti deve.</string>
     <string name="guide_people_title">Persone (rubrica)</string>
     <string name="guide_people_body">Impostazioni → Dati → Persone: la rubrica di chi ti deve soldi o a cui li devi.\n• Aggiungi nome, telefono, e-mail e una nota, oppure «Scegli dai contatti del telefono».\n• Da una persona puoi chiamare o scrivere un messaggio o un\'e-mail.\nL\'app non legge i tuoi contatti: riceve solo quello che scegli tu.</string>
 
     <string name="guide_charts_title">Grafici</string>
-    <string name="guide_charts_body">La scheda Grafici mostra dove vanno i soldi.\n• In alto scegli il periodo (settimana, mese, anno o tutto); le frecce vanno avanti e indietro.\n• I totali mostrano entrate, uscite e differenza del periodo.\n• Il grafico a torta mostra le spese per categoria: nell\'elenco sotto, tocca una categoria per vedere le sottocategorie o i suoi movimenti.\n• Le barre mostrano le spese nel tempo, giorno per giorno o mese per mese.\n• «Riepilogo», in alto, apre il resoconto del mese.</string>
+    <string name="guide_charts_body">La scheda Grafici mostra dove vanno i soldi.\n• In alto scegli il periodo (settimana, mese, anno o tutto); le frecce vanno avanti e indietro.\n• I totali mostrano entrate, uscite e differenza del periodo.\n• Il grafico a torta mostra le spese per categoria: nell\'elenco sotto, tocca una categoria per vedere le sottocategorie o i suoi movimenti.\n• Le barre mostrano le spese nel tempo, giorno per giorno o mese per mese.\n• «Dove hai speso» mostra su una mappa le città dove hai speso.\n• «Riepilogo», in alto, apre il resoconto del mese.</string>
     <string name="guide_summary_title">Riepilogo mensile ed Excel</string>
     <string name="guide_summary_body">• Riepilogo mensile (dalla Home tocca «Questo mese», oppure Impostazioni → Esporta): entrate, uscite, categorie e movimenti del mese.\n• «Esporta in Excel» (Impostazioni → Esporta): crea un file con tutti i movimenti, da aprire sul computer.</string>
 
@@ -963,4 +963,129 @@
     <string name="guide_backup_body">I tuoi dati sono solo sul telefono: fai dei backup.\n• Impostazioni → Backup → «Esporta backup»: salva un file dove vuoi.\n• «Backup automatico»: scegli una cartella e la frequenza (ogni giorno o settimana); «Fai il backup ora» lo fa subito.\n• «Ripristina backup»: carica un file di backup (sostituisce i dati attuali, dopo una conferma).\n• Telefono nuovo: copia il file sul nuovo telefono e alla prima apertura scegli «Ripristina da un file di backup».\nIl file contiene tutti i tuoi dati: tienilo in un posto sicuro.</string>
     <string name="guide_privacy_title">Dove sono i miei dati?</string>
     <string name="guide_privacy_body">• Tutto resta su questo telefono: nessun account, nessun server, nessun cloud. Il backup di Android è disattivato per l\'app.\n• Nessuna pubblicità e nessun tracciamento: l\'app non invia nessun dato su di te o su come la usi.\n• Internet serve solo per scaricare i tassi di cambio ufficiali, quando lo chiedi tu (anche tramite Tor).\n• L\'app è software libero: il codice è pubblico e chiunque può controllarlo (Impostazioni → Informazioni → Codice sorgente).</string>
+    <!-- 2.1: dove (città, paese, negozio) -->
+    <string name="place_where">Dove</string>
+    <string name="place_city">Città</string>
+    <string name="place_city_hint">Dove ti trovi</string>
+    <string name="place_country">Paese</string>
+    <string name="place_country_title">Paese</string>
+    <string name="place_online">Online</string>
+    <string name="place_online_hint">Comprato su un sito o un\'app</string>
+    <string name="place_store">Negozio</string>
+    <string name="place_store_hint">Negozio, locale, ristorante o sito</string>
+    <!-- 2.1: un pagamento diviso in categorie -->
+    <string name="parts_toggle">Dividi in categorie</string>
+    <string name="parts_toggle_hint">Un solo pagamento, più cose: es. ingresso, drink e cibo</string>
+    <string name="parts_first_none">Scegli la categoria qui sopra</string>
+    <string name="parts_add">Aggiungi una parte</string>
+    <string name="parts_first_gets">Alla categoria qui sopra va il resto: %1$s</string>
+    <string name="parts_title">Diviso in</string>
+    <string name="err_parts_none">Aggiungi almeno una parte, o spegni «Dividi in categorie».</string>
+    <string name="err_parts_amount">Ogni parte ha bisogno di un importo.</string>
+    <string name="err_parts_sum">Le parti coprono già tutto l\'importo: abbassane una o alza il totale.</string>
+    <!-- 2.1: viaggi -->
+    <string name="tab_trips">Viaggi</string>
+    <string name="trips_title">Viaggi</string>
+    <string name="trips_now">In corso</string>
+    <string name="trips_next">In arrivo</string>
+    <string name="trips_past">Passati</string>
+    <string name="trips_empty">Ancora nessun viaggio. Creane uno: i movimenti di quei giorni ci entrano da soli.</string>
+    <string name="trip_new">Nuovo viaggio</string>
+    <string name="trip_edit">Modifica viaggio</string>
+    <string name="trip_name_hint">es. Vacanze d\'estate</string>
+    <string name="trip_dates">Giorni</string>
+    <string name="trip_where">Dove (facoltativo)</string>
+    <string name="trip_currency">Valuta</string>
+    <string name="trip_budget">Limite di spesa (facoltativo)</string>
+    <string name="trip_limits">Limiti per categoria (facoltativi)</string>
+    <string name="trip_add_limit">Aggiungi un limite per categoria</string>
+    <string name="trip_err_name">Dai un nome al viaggio.</string>
+    <string name="trip_assign_title">Movimenti di quei giorni</string>
+    <plurals name="trip_assign_text">
+        <item quantity="one">C\'è %1$d movimento in quei giorni che non fa parte di nessun viaggio. Lo metto in questo?</item>
+        <item quantity="other">Ci sono %1$d movimenti in quei giorni che non fanno parte di nessun viaggio. Li metto in questo?</item>
+    </plurals>
+    <string name="trip_assign_yes">Sì, mettili</string>
+    <string name="trip_assign_no">No, grazie</string>
+    <string name="trip_delete_title">Eliminare questo viaggio?</string>
+    <string name="trip_delete_text">I suoi movimenti restano: semplicemente non faranno più parte di un viaggio.</string>
+    <string name="trip_spent">Speso</string>
+    <string name="trip_per_day">Al giorno</string>
+    <string name="trip_days_done">Giorni</string>
+    <plurals name="trip_days">
+        <item quantity="one">%1$d giorno</item>
+        <item quantity="other">%1$d giorni</item>
+    </plurals>
+    <string name="trip_tab_summary">Riepilogo</string>
+    <string name="trip_tab_entries">Movimenti</string>
+    <string name="trip_by_category">Per categoria</string>
+    <string name="trip_nothing_yet">Ancora nessuna spesa in questo viaggio.</string>
+    <string name="trip_no_entries">Ancora nessun movimento in questo viaggio. Aggiungine uno con +.</string>
+    <string name="trip_of_limit">%1$s su %2$s</string>
+    <string name="trip_label">Viaggio</string>
+    <string name="trip_mark">Fa parte di un viaggio</string>
+    <string name="trip_add_to">Aggiungi a un viaggio</string>
+    <string name="trip_none">Nessun viaggio</string>
+    <string name="trip_remove">Togli dal viaggio</string>
+    <string name="filter_hide_trips">Nascondi viaggi</string>
+    <!-- 2.1: mappa delle spese -->
+    <string name="map_title">Dove hai speso</string>
+    <string name="map_open">Apri</string>
+    <string name="map_whole">Tutto il mondo</string>
+    <string name="map_zoom_in">Ingrandisci</string>
+    <string name="map_zoom_out">Rimpicciolisci</string>
+    <string name="map_empty">Aggiungi la città alle spese («Dove», quando inserisci un movimento) per vederle qui.</string>
+    <string name="map_tap_hint">Tocca un punto per vedere quanto hai speso lì. Due dita per ingrandire.</string>
+    <plurals name="map_entries">
+        <item quantity="one">%1$d movimento</item>
+        <item quantity="other">%1$d movimenti</item>
+    </plurals>
+    <plurals name="map_unplaced">
+        <item quantity="one">%1$d città non è ancora sulla mappa</item>
+        <item quantity="other">%1$d città non sono ancora sulla mappa</item>
+    </plurals>
+    <string name="map_place">Posiziona</string>
+    <string name="map_where_is">Dov\'è %1$s?</string>
+    <string name="map_where_hint">Non è nell\'elenco dei luoghi dell\'app. Tocca il suo punto sulla mappa (ingrandisci con due dita per essere preciso), poi Salva qui.</string>
+    <string name="map_skip">Salta</string>
+    <string name="map_save_here">Salva qui</string>
+    <string name="map_fix">Posizione sbagliata?</string>
+    <string name="about_geo_title">Luoghi e mappa</string>
+    <string name="about_geo_text">Città: GeoNames (geonames.org), CC BY 4.0. Mappa del mondo: Natural Earth (pubblico dominio). Sono dentro l\'app: niente viene cercato online.</string>
+    <!-- 2.1: saldare un credito registra il movimento -->
+    <string name="settle_title_owed">%1$s ti ha restituito i soldi?</string>
+    <string name="settle_text_owed">L\'entrata viene registrata sul conto che scegli, collegata a questo credito.</string>
+    <string name="settle_record_income">Registra entrata</string>
+    <string name="settle_title_owe">Hai restituito i soldi a %1$s?</string>
+    <string name="settle_text_owe">Si apre il movimento già pronto: scegli il conto e salva, e il debito si chiude da solo.</string>
+    <string name="settle_record_expense">Registra uscita</string>
+    <string name="settle_close_only">Chiudi senza movimento</string>
+    <!-- 2.1: tour e guida -->
+    <string name="tour_charts_map_title">La mappa</string>
+    <string name="tour_charts_map_text">Un punto per ogni città dove hai speso, più grande dove hai speso di più. Tocca un punto per il totale; due dita per ingrandire.</string>
+    <string name="tour_trips_intro_title">Viaggi</string>
+    <string name="tour_trips_intro_text">Qui organizzi e segui i tuoi viaggi: quanto spendi, giorno per giorno e per categoria, con i tuoi limiti.</string>
+    <string name="tour_trips_list_title">I tuoi viaggi</string>
+    <string name="tour_trips_list_text">Tocca un viaggio per il riepilogo e il suo elenco di movimenti (solo quelli del viaggio). Nella scheda Movimenti sono segnati con una valigia.</string>
+    <string name="tour_trips_add_title">Nuovo viaggio</string>
+    <string name="tour_trips_add_text">Nome, giorni, città e limiti. I movimenti fatti in quei giorni entrano nel viaggio da soli; puoi sempre cambiarlo nel movimento.</string>
+    <string name="guide_place_title">Dove: città, paese e negozio</string>
+    <string name="guide_place_body">Quando inserisci un movimento, «Dove» ha tre parti:\n1. Città: inizia a scrivere e sceglila dai suggerimenti (prima le tue città, poi quelle del mondo). Comprato su un sito o un\'app? Scegli «Online».\n2. Il riquadro accanto è il paese: l\'app ricorda l\'ultimo che hai scelto.\n3. Negozio: il negozio, il locale o il sito. Quando un negozio ha la sua città, sceglierlo di nuovo compila la città da solo.\n• Una città che non è nell\'elenco viene salvata come l\'hai scritta; sulla mappa l\'app ti chiede una volta dove si trova.\n• È tutto dentro l\'app: per cercare i luoghi non si usa internet.</string>
+    <string name="guide_split_bill_title">Un pagamento, più categorie</string>
+    <string name="guide_split_bill_body">Un solo pagamento con dentro cose diverse (es. in un locale: ingresso, drink e cibo)?\n1. Inserisci il movimento con l\'importo intero e scegli la categoria principale.\n2. Accendi «Dividi in categorie».\n3. Aggiungi una parte per ogni altra categoria, con il suo importo.\n4. Alla categoria principale va il resto, così le parti fanno sempre il totale.\n• Resta un solo movimento, come nell\'elenco della banca; grafici e budget contano ogni parte nella sua categoria.</string>
+    <string name="guide_trips_title">Viaggi</string>
+    <string name="guide_trips_body">La scheda Viaggi segue quanto spendi in un viaggio.\n1. Tocca + e dagli un nome, i giorni e, se vuoi, la città.\n2. Imposta un limite di spesa per tutto il viaggio e, se vuoi, limiti per categoria (es. cibo, trasporti).\n3. I movimenti fatti in quei giorni entrano nel viaggio da soli (puoi cambiarlo in ogni movimento). Quelli già inseriti in quei giorni si aggiungono con un tocco.\n• Ogni viaggio ha un Riepilogo (speso, al giorno, ogni categoria con il suo limite) e il suo elenco Movimenti, solo con quelli del viaggio.\n• Nella scheda Movimenti quelli dei viaggi sono segnati con una valigia; il filtro «Nascondi viaggi» li toglie.</string>
+    <string name="guide_settle_title">Segnare un credito come saldato</string>
+    <string name="guide_settle_body">In Crediti e debiti tocca «Saldato» su un credito:\n1. Controlla l\'importo, il conto su cui sono arrivati i soldi e la data.\n2. Tocca «Registra entrata»: il movimento viene creato, collegato al credito, e il credito si chiude.\n• Per un tuo debito, «Registra uscita» apre il movimento pronto da salvare.\n• «Chiudi senza movimento» è per i soldi lasciati perdere.\n• Un credito chiuso a mano prima, senza niente registrato, mostra «Registra entrata» in «Mostra saldati»: un tocco e si sistema.</string>
+    <string name="guide_map_title">Mappa delle spese</string>
+    <string name="guide_map_body">In Grafici, «Dove hai speso» mostra il mondo con un punto per ogni città, più grande dove hai speso di più (nel periodo scelto in alto).\n• Tocca un punto per vedere la città e il totale; tocca una città nell\'elenco per vederne i movimenti.\n• Con due dita ingrandisci; «Apri» mostra la mappa a tutto schermo.\n• Una città che l\'app non conosce: tocca «Posiziona», poi il suo punto sulla mappa. Un punto nel posto sbagliato: toccalo, poi «Posizione sbagliata?».\n• La mappa e le città sono dentro l\'app: funziona anche senza internet.</string>
+    <string name="store_cities_title">Città dei negozi</string>
+    <string name="store_cities_intro">I movimenti di prima hanno il negozio ma non la città. Dai una città a ogni negozio, una volta sola: tutti i suoi movimenti senza città la ricevono, e compaiono sulla mappa.</string>
+    <string name="store_cities_done">Ogni negozio ha la sua città.</string>
+    <string name="store_cities_add">Aggiungi città</string>
+    <string name="store_cities_ask">Dove si trova questo negozio? I suoi movimenti senza città riceveranno questa.</string>
+    <plurals name="store_cities_count">
+        <item quantity="one">%1$d negozio senza città</item>
+        <item quantity="other">%1$d negozi senza città</item>
+    </plurals>
 </resources>

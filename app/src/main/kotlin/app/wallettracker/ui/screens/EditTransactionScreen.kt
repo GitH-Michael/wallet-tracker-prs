@@ -116,6 +116,17 @@ import app.wallettracker.data.Account
 import app.wallettracker.data.Category
 import app.wallettracker.data.CategoryKind
 import app.wallettracker.data.SplitPart
+import app.wallettracker.data.CatPart
+import app.wallettracker.ui.PlaceBlock
+import app.wallettracker.ui.PlaceValue
+import app.wallettracker.ui.CompactCategoryField
+import androidx.compose.material.icons.rounded.PieChart
+import androidx.compose.material.icons.rounded.Luggage
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.mutableStateListOf
 import app.wallettracker.data.TxKind
 import app.wallettracker.data.Txn
 import app.wallettracker.domain.Money
@@ -137,6 +148,8 @@ fun EditTransactionScreen(
     linkTo: Long? = null, linkKind: app.wallettracker.data.LinkKind? = null,
     /** Opened from "Crediti e debiti" to log the repayment of this debt. */
     repayDebt: Long? = null,
+    /** Opened from a trip's own entries: the new entry belongs to that trip. */
+    presetTrip: Long? = null,
 ) {
     val ctx = LocalContext.current
     val data by vm.data.collectAsState()
@@ -156,7 +169,16 @@ fun EditTransactionScreen(
     var updateRate by rememberSaveable { mutableStateOf(true) }
     var date by rememberSaveable { mutableLongStateOf(LocalDate.now().toEpochDay()) }
     var note by rememberSaveable { mutableStateOf("") }
-    var place by rememberSaveable { mutableStateOf("") }
+    var place by rememberSaveable { mutableStateOf("") } // the store
+    var city by rememberSaveable { mutableStateOf("") }
+    var country by rememberSaveable { mutableStateOf("") }
+    var online by rememberSaveable { mutableStateOf(false) }
+    var tripId by rememberSaveable { mutableStateOf<Long?>(null) }
+    /** The trip was chosen by hand (or kept from the saved entry): the date no longer changes it. */
+    var tripTouched by rememberSaveable { mutableStateOf(false) }
+    // A bill divided into categories: the first category is the one chosen above, it gets what's left.
+    var catSplit by rememberSaveable { mutableStateOf(false) }
+    val partRows = remember { mutableStateListOf<PartRow>() }
     var linkedTo by rememberSaveable { mutableStateOf<Long?>(null) }
     var link by rememberSaveable { mutableStateOf<app.wallettracker.data.LinkKind?>(null) }
     var viaId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -217,6 +239,7 @@ fun EditTransactionScreen(
             date = p.date
             viaId = p.viaId
             place = ""
+            catSplit = false
             debtId = null
             // The usual case (a card payment abroad): 1% of it, ready; one tap changes it.
             if (amountText.isBlank()) amountText = Money.toInput((p.amount * 10 + 500) / 1000)
@@ -246,6 +269,18 @@ fun EditTransactionScreen(
             date = t.date
             note = t.note
             place = t.place
+            city = t.city
+            country = t.country.ifBlank { vm.lastCountry() }
+            online = t.online
+            tripId = t.tripId
+            tripTouched = true
+            if (t.hasParts) {
+                catSplit = true
+                categoryId = t.parts[0].categoryId
+                subcategoryId = t.parts[0].subcategoryId
+                partRows.clear()
+                partRows.addAll(t.parts.drop(1).map { PartRow(it.categoryId, it.subcategoryId, Money.toInput(it.amount)) })
+            }
             linkedTo = t.linkedTo
             link = t.link
             viaId = t.viaId
@@ -255,10 +290,18 @@ fun EditTransactionScreen(
             accountId = data.transactions.firstOrNull { it.accountId != null }?.accountId
                 ?.takeIf { id -> data.activeAccounts.any { it.id == id } }
                 ?: data.activeAccounts.firstOrNull()?.id
+            country = vm.lastCountry()
+            // During a trip, a new entry belongs to it (one tap removes it).
+            if (presetTrip != null && data.tripById.containsKey(presetTrip)) { tripId = presetTrip; tripTouched = true }
+            else tripId = data.tripOn(date)?.id
         }
         if (existing == null && linkTo != null && linkKind != null) applyLink(linkTo, linkKind)
         if (existing == null && repayDebt != null) applyDebt(repayDebt)
         initialized = true
+    }
+    // A new entry's trip follows its date (until chosen by hand).
+    LaunchedEffect(date, initialized) {
+        if (initialized && existing == null && !tripTouched) tripId = data.tripOn(date)?.id
     }
 
     // Accounts offered: active ones, plus any archived account this entry already uses.
@@ -291,6 +334,10 @@ fun EditTransactionScreen(
     val showExtras = existing == null && kind == TxKind.EXPENSE && link == null
     val autoFee = ((amount ?: 0L) * extraPct + 500) / 1000
     val extraCents: Long? = if (extra == app.wallettracker.data.LinkKind.FEE && !extraTyped) autoFee else Money.parse(extraText)
+    // A bill divided into categories: the rows below, and what's left for the first category.
+    val catSplitting = catSplit && kind == TxKind.EXPENSE && !isFeeForm
+    val rowAmounts = if (catSplitting) partRows.map { Money.parse(it.text) ?: 0L } else emptyList()
+    val firstShare = (amount ?: 0L) - rowAmounts.sum()
     val problem: Int? = when {
         amount == null || amount <= 0 -> R.string.err_amount
         showExtras && extra != null && (extraCents ?: 0L) <= 0L -> R.string.err_extra_amount
@@ -303,6 +350,11 @@ fun EditTransactionScreen(
         kind == TxKind.TRANSFER && (accountId == null || toAccountId == null) -> R.string.err_transfer_accounts
         kind == TxKind.TRANSFER && accountId == toAccountId -> R.string.err_transfer_same
         crossCurrency && (Money.parse(receivedText) ?: 0L) <= 0L -> R.string.err_received
+        catSplitting && partRows.isEmpty() -> R.string.err_parts_none
+        catSplitting && partRows.any { it.categoryId == null } -> R.string.err_category
+        catSplitting && partRows.any { r -> data.subsOf(r.categoryId).let { s -> s.isNotEmpty() && s.none { it.id == r.subcategoryId } } } -> R.string.subcategory_required
+        catSplitting && rowAmounts.any { it <= 0L } -> R.string.err_parts_amount
+        catSplitting && firstShare <= 0L -> R.string.err_parts_sum
         else -> null
     }
 
@@ -346,13 +398,25 @@ fun EditTransactionScreen(
                 link = if (isTransfer || linkedTo == null) null else link,
                 viaId = if (isTransfer) null else viaId?.takeIf { id -> data.platforms.any { it.id == id } },
                 debtId = if (isTransfer) null else debtId?.takeIf { id -> data.debts.any { it.id == id } },
+                city = if (isTransfer || online) "" else city.trim(),
+                country = if (isTransfer || online || city.isBlank()) "" else country,
+                online = !isTransfer && online,
+                tripId = tripId?.takeIf { id -> data.tripById.containsKey(id) },
+                parts = if (catSplitting && categoryId != null) {
+                    val sub = subcategoryId?.takeIf { s -> subsHere.any { it.id == s } }
+                    (listOf(CatPart(categoryId!!, sub, firstShare)) + partRows.mapIndexed { i, r -> CatPart(r.categoryId!!, r.subcategoryId, rowAmounts[i]) })
+                        .groupBy { it.categoryId to it.subcategoryId }.map { (k, l) -> CatPart(k.first, k.second, l.sumOf { it.amount }) }
+                        .takeIf { it.size > 1 } ?: emptyList()
+                } else emptyList(),
             )
-        // A fee takes everything from its purchase: category "Commissioni", account, day, platform.
+        // A fee takes everything from its purchase: category "Commissioni", account, day, platform, place, trip.
         val toSave = if (feeParent != null) base.copy(
             kind = TxKind.EXPENSE, categoryId = null, subcategoryId = null, splits = emptyList(), place = "", debtId = null,
             accountId = feeParent.accountId ?: feeParent.splits.maxByOrNull { it.amount }?.accountId ?: accountId,
-            date = feeParent.date, viaId = feeParent.viaId,
+            date = feeParent.date, viaId = feeParent.viaId, city = feeParent.city, country = feeParent.country,
+            online = feeParent.online, tripId = feeParent.tripId, parts = emptyList(),
         ) else base
+        if (!toSave.online && toSave.city.isNotBlank()) vm.setLastCountry(toSave.country)
         // The fee or refund filled in on this screen is saved together with the payment, linked to it.
         val cents = extraCents ?: 0L
         val child: Txn? = if (!showExtras || cents <= 0L) null else when (extra) {
@@ -361,7 +425,7 @@ fun EditTransactionScreen(
                 kind = TxKind.INCOME, date = refundDate ?: toSave.date, amount = cents,
                 categoryId = data.categories.firstOrNull { it.key == "refunds" && !it.archived }?.id,
                 accountId = refundAccountId?.takeIf { id -> accounts.any { it.id == id } } ?: toSave.accountId ?: toSave.splits.maxByOrNull { it.amount }?.accountId,
-                note = refundNote.trim(), link = app.wallettracker.data.LinkKind.REFUND,
+                note = refundNote.trim(), link = app.wallettracker.data.LinkKind.REFUND, tripId = toSave.tripId,
             )
             null -> null
         }
@@ -455,6 +519,14 @@ fun EditTransactionScreen(
                 }
             }
 
+            // One bill, several categories (e.g. a club: ticket, drinks and food on the same bill).
+            if (kind == TxKind.EXPENSE && !isFeeForm) {
+                CategorySplitToggle(catSplit) { on -> catSplit = on; if (on && partRows.isEmpty()) partRows.add(PartRow()) }
+                AnimatedVisibility(catSplitting) {
+                    PartsEditor(data, categories, partRows, firstShare, amount ?: 0L, currency, categoryId, subcategoryId, showErrors)
+                }
+            }
+
             if (isFeeForm) {
                 // nothing more to choose: see the locked card above
             } else if (kind == TxKind.TRANSFER) {
@@ -517,6 +589,8 @@ fun EditTransactionScreen(
                         leadingIcon = { Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(18.dp)) },
                     )
                 }
+                // The trip it belongs to (set by itself during a trip).
+                if (data.trips.isNotEmpty()) TripField(data, tripId) { tripId = it; tripTouched = true }
             }
 
             // Links: this payment's own fee/refund (filled in here), or this entry belongs to another one,
@@ -551,9 +625,15 @@ fun EditTransactionScreen(
                 }
             }
 
-            // Where it was bought (shop, place or online store), with suggestions from past places.
+            // Where: the city (or online) with the country next to it, then the store (the user's design).
             if (kind != TxKind.TRANSFER && !isFeeForm) {
-                PlaceField(data, place, categoryId, subcategoryId) { place = it }
+                FieldLabel(stringResource(R.string.place_where))
+                PlaceBlock(
+                    data, PlaceValue(city, country, online), place, categoryId, subcategoryId,
+                    onPlace = { city = it.city; country = it.country; online = it.online },
+                    onStore = { place = it },
+                    onCountryChosen = { vm.setLastCountry(it) },
+                )
             }
 
             // Description last (the user's choice). From past entries with a similar description,
@@ -892,47 +972,130 @@ private fun SplitEditor(
     }
 }
 
+/** One more category of a bill divided into categories (the first one is the category chosen above). */
+private data class PartRow(val categoryId: Long? = null, val subcategoryId: Long? = null, val text: String = "")
+
+/** "Divide into several categories": same look as the split-across-accounts switch. */
+@Composable
+private fun CategorySplitToggle(on: Boolean, onChange: (Boolean) -> Unit) {
+    Surface(
+        onClick = { onChange(!on) },
+        shape = WShape.card,
+        color = if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(if (on) 2.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.PieChart, null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.parts_toggle), fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.parts_toggle_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(checked = on, onCheckedChange = onChange)
+        }
+    }
+}
+
 /**
- * "Luogo" (where it was bought). Suggestions come from places used before, but patiently (the user's
- * choice): only once at least 3 letters are typed AND typing has paused for a moment, and only while
- * the field is being edited. One tap fills the field.
+ * The other categories of the bill, each with its amount; the first category (chosen above) gets
+ * what's left, shown live, so the parts always add up to the total.
  */
 @Composable
-private fun PlaceField(data: app.wallettracker.data.AppData, place: String, categoryId: Long?, subcategoryId: Long?, onChange: (String) -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    // The text as it was after the last short pause in typing.
-    var settled by remember { mutableStateOf(place) }
-    LaunchedEffect(place) {
-        kotlinx.coroutines.delay(700)
-        settled = place
-    }
-    val hits = remember(data, settled, categoryId, subcategoryId) { Suggest.places(data, settled, categoryId, subcategoryId) }
-    val show = focused && settled == place && hits.isNotEmpty()
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        OutlinedTextField(
-            value = place,
-            onValueChange = onChange,
-            label = { Text(stringResource(R.string.place_optional)) },
-            placeholder = { Text(stringResource(R.string.place_hint)) },
-            leadingIcon = { Icon(Icons.Rounded.Place, null) },
-            trailingIcon = {
-                if (place.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Rounded.Close, stringResource(R.string.clear)) }
-            },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
-            shape = WShape.field,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-        )
-        AnimatedVisibility(show) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                hits.forEach { p ->
-                    SuggestionChip(
-                        onClick = { onChange(p) },
-                        label = { Text(p, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        icon = { Icon(Icons.Rounded.Place, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary) },
-                    )
-                }
+private fun PartsEditor(
+    data: app.wallettracker.data.AppData,
+    categories: List<app.wallettracker.data.Category>,
+    rows: MutableList<PartRow>,
+    firstShare: Long,
+    total: Long,
+    currency: String,
+    firstCategory: Long?,
+    firstSub: Long?,
+    showErrors: Boolean,
+) {
+    val ctx = LocalContext.current
+    val privacy = app.wallettracker.ui.theme.LocalPrivacy.current
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // The first category: what's left of the total.
+        val c = firstCategory?.let { data.categoryById[it] }
+        val s = firstSub?.let { data.subcategoryById[it] }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("1.", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(24.dp))
+            Text(
+                c?.let { it.displayName(ctx) + (s?.let { x -> " › " + x.label(ctx) } ?: "") } ?: stringResource(R.string.parts_first_none),
+                Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = if (c == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                formatMoney(firstShare.coerceAtLeast(0), currency, privacy), fontWeight = FontWeight.SemiBold,
+                color = if (firstShare > 0 || total <= 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
+            )
+        }
+        rows.forEachIndexed { i, r ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${i + 2}.", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(24.dp))
+                CompactCategoryField(
+                    categories, data.subcategories, r.categoryId, r.subcategoryId, isError = showErrors, data = data, modifier = Modifier.weight(1f),
+                ) { cat, sub -> rows[i] = r.copy(categoryId = cat, subcategoryId = sub) }
+                Spacer(Modifier.width(8.dp))
+                OutlinedTextField(
+                    value = r.text,
+                    onValueChange = { v -> if (Money.isValidInput(v)) rows[i] = r.copy(text = v) },
+                    placeholder = { Text("0") },
+                    suffix = { Text(Money.symbol(currency)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    isError = showErrors && (Money.parse(r.text) ?: 0L) <= 0L,
+                    modifier = Modifier.width(118.dp),
+                    shape = WShape.field,
+                )
+                IconButton(onClick = { rows.removeAt(i) }) { Icon(Icons.Rounded.Close, stringResource(R.string.delete)) }
             }
+        }
+        TextButton(onClick = { rows.add(PartRow()) }) {
+            Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.parts_add))
+        }
+        Text(
+            when {
+                total <= 0 -> stringResource(R.string.split_need_amount)
+                firstShare <= 0 -> stringResource(R.string.err_parts_sum)
+                else -> stringResource(R.string.parts_first_gets, formatMoney(firstShare, currency, privacy))
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = if (total > 0 && firstShare > 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+        )
+    }
+}
+
+/** The trip of an entry: "✈ Rio ✕", or a button to put it in one. */
+@Composable
+private fun TripField(data: app.wallettracker.data.AppData, tripId: Long?, onChange: (Long?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val trip = tripId?.let { data.tripById[it] }
+    Box {
+        if (trip != null) {
+            InputChip(
+                selected = true, onClick = { open = true },
+                label = { Text(trip.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                leadingIcon = { Icon(Icons.Rounded.Luggage, null, Modifier.size(18.dp)) },
+                trailingIcon = { Icon(Icons.Rounded.Close, stringResource(R.string.trip_remove), Modifier.size(18.dp).clickable { onChange(null) }) },
+            )
+        } else {
+            AssistChip(
+                onClick = { open = true },
+                label = { Text(stringResource(R.string.trip_add_to)) },
+                leadingIcon = { Icon(Icons.Rounded.Luggage, null, Modifier.size(18.dp)) },
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            data.trips.forEach { t ->
+                DropdownMenuItem(
+                    text = { Text(t.name + " · " + Dates.short(t.startDate)) },
+                    leadingIcon = { if (t.id == tripId) Icon(Icons.Rounded.Check, null) },
+                    onClick = { onChange(t.id); open = false },
+                )
+            }
+            if (trip != null) DropdownMenuItem(text = { Text(stringResource(R.string.trip_none)) }, onClick = { onChange(null); open = false })
         }
     }
 }

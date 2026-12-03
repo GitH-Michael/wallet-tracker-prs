@@ -88,6 +88,9 @@ class MigrationTest {
         val keyOfCat = after.categories.associate { it.id to it.key }
         assertEquals("Train", after.subcategories.first { it.name == "Treno" && keyOfCat[it.categoryId] == "transport" }.names["en"])
         assertTrue(after.platforms.isEmpty())
+        // 7. Version 9: trips and city pins exist (empty); entries have no city, trip or parts yet.
+        assertTrue(after.trips.isEmpty() && after.cityPins.isEmpty())
+        assertTrue(after.transactions.all { it.city == "" && it.country == "" && !it.online && it.tripId == null && it.parts.isEmpty() })
 
         println("RESULT source=${if (real.exists()) "real backup" else "sample"} accounts=${after.accounts.size} categories=${after.categories.size} " +
             "entries=${after.transactions.size} subcategories=${after.subcategories.size} tipsArchived=${after.categories.find { it.key == "tips" }?.archived}")

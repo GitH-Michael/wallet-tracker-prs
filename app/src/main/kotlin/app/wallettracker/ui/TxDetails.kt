@@ -46,6 +46,9 @@ import app.wallettracker.data.TxKind
 import app.wallettracker.data.Txn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Luggage
+import androidx.compose.material.icons.rounded.PieChart
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.rounded.Add
@@ -128,10 +131,20 @@ fun TxDetailsContent(
         val rows = buildList<Triple<ImageVector, String, String>> {
             if (isFee) {
                 add(Triple(Icons.Rounded.Category, ctx.getString(R.string.category), ctx.getString(R.string.fees) + " › " + ctx.getString(R.string.fee_sub)))
+            } else if (t.hasParts) {
+                // A bill divided into categories: one line per part.
+                add(Triple(Icons.Rounded.PieChart, ctx.getString(R.string.parts_title), t.parts.joinToString("\n") { p ->
+                    val c = data.categoryById[p.categoryId]?.displayName(ctx) ?: ctx.getString(R.string.uncategorized)
+                    val s = p.subcategoryId?.let { data.subcategoryById[it] }?.label(ctx)
+                    (if (s != null) "$c › $s" else c) + ": " + formatMoney(p.amount, currency, privacy, Sign.NONE)
+                }))
             } else if (t.kind != TxKind.TRANSFER) {
                 add(Triple(Icons.Rounded.Category, ctx.getString(R.string.category), (category?.displayName(ctx) ?: ctx.getString(R.string.uncategorized)) + (sub?.let { " › ${it.label(ctx)}" } ?: "")))
             }
-            if (t.place.isNotBlank()) add(Triple(Icons.Rounded.Place, ctx.getString(R.string.place), t.place.trim()))
+            // Where: the city (or online), then the store.
+            placeLabel(t.city, t.country, t.online).takeIf { it.isNotBlank() }?.let { add(Triple(Icons.Rounded.Place, ctx.getString(R.string.place_where), it)) }
+            if (t.place.isNotBlank()) add(Triple(Icons.Rounded.Storefront, ctx.getString(R.string.place_store), t.place.trim()))
+            t.tripId?.let { data.tripById[it] }?.let { add(Triple(Icons.Rounded.Luggage, ctx.getString(R.string.trip_label), it.name)) }
             add(Triple(Icons.Rounded.CalendarMonth, ctx.getString(R.string.date), Dates.dayHeader(ctx, t.date).let { day -> if (day.any { it.isDigit() }) day else "$day · ${Dates.short(t.date)}" }))
             when {
                 t.kind == TxKind.TRANSFER -> {

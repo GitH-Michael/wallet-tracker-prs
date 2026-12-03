@@ -62,7 +62,7 @@ class ExportSuggestTest {
 
     private val labels = XlsxLabels(
         sheetEntries = "Movimenti", sheetAccounts = "Conti", sheetMonths = "Mesi",
-        entryHeaders = List(15) { "H$it" }, accountHeaders = List(7) { "A$it" }, monthHeaders = List(4) { "M$it" },
+        entryHeaders = List(19) { "H$it" }, accountHeaders = List(7) { "A$it" }, monthHeaders = List(4) { "M$it" },
         kind = { it.name }, accountType = { it.name }, category = { id -> if (id == 10L) "Mangiare fuori & co" else "?" },
         yes = "Sì", no = "No",
     )
@@ -99,15 +99,15 @@ class ExportSuggestTest {
         val byRef = (0 until cells.length).map { cells.item(it) as Element }.associateBy { it.getAttribute("r") }
         // Row 2 = first entry: date as Excel serial, amount negative, converted amount.
         assertEquals((day + 25_569).toString(), byRef.getValue("A2").textContent)
-        assertEquals("-19.75", byRef.getValue("J2").textContent) // D = sub-category, F = place, H = through
+        assertEquals("-19.75", byRef.getValue("M2").textContent) // D = sub-category, F = store, G-I = city, country, trip, K = through
         assertTrue(files.getValue("xl/worksheets/sheet1.xml").contains("Pranzo &lt;con&gt; &quot;Anna&quot;"))
         assertTrue(files.getValue("xl/worksheets/sheet1.xml").contains("Mangiare fuori &amp; co"))
         // BRL entry converted to EUR: 62 R$ / 6.2 = 10 €
-        assertEquals("-10.00", byRef.getValue("L3").textContent)
+        assertEquals("-10.00", byRef.getValue("O3").textContent)
 
-        // Months sheet: November and October (newest first).
+        // Months sheet: one row per month from the first entry up to today (newest first), plus the header.
         val months = docs.getValue("xl/worksheets/sheet3.xml").getElementsByTagNameNS("*", "row")
-        assertEquals(3, months.length)
+        assertEquals(app.wallettracker.domain.Calc.monthsWithData(d).size + 1, months.length)
         val workbook = files.getValue("xl/workbook.xml")
         assertTrue(workbook.contains("name=\"Movimenti\"") && workbook.contains("name=\"Mesi\""))
     }

@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Luggage
 import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Percent
@@ -379,19 +380,23 @@ fun TxRow(
         val linkLine = parent?.let { p -> stringResource(R.string.linked_for, p.note.trim().ifEmpty { p.categoryId?.let { data.categoryById[it]?.displayName(ctx) } ?: "" }) } ?: ""
         // A fee linked to a purchase always shows as the locked "Commissioni" category.
         val isFee = t.link == app.wallettracker.data.LinkKind.FEE
-        val categoryText = if (isFee) stringResource(R.string.fees) else category?.displayName(ctx) ?: stringResource(R.string.uncategorized)
+        // A bill divided into categories: "Cibo +2".
+        val categoryText = (if (isFee) stringResource(R.string.fees) else category?.displayName(ctx) ?: stringResource(R.string.uncategorized)) +
+            (if (t.hasParts) " +${t.parts.size - 1}" else "")
         val feeSub = stringResource(R.string.fee_sub)
+        // The store, else the city (or "Online").
+        val where = t.place.trim().ifEmpty { if (t.online) stringResource(R.string.place_online) else t.city.trim() }
         fun value(f: app.wallettracker.data.RowField): String = when (f) {
             app.wallettracker.data.RowField.CATEGORY -> categoryText
             app.wallettracker.data.RowField.SUBCATEGORY -> if (isFee) feeSub else sub?.label(ctx).orEmpty()
             app.wallettracker.data.RowField.NOTE -> note
-            app.wallettracker.data.RowField.PLACE -> t.place.trim()
+            app.wallettracker.data.RowField.PLACE -> where
             app.wallettracker.data.RowField.NONE -> ""
         }
         // The chosen field; if this entry has nothing there, the next useful thing (never the same text twice).
-        title = value(titleField).ifEmpty { listOf(categoryText, note, t.place.trim()).first { it.isNotEmpty() } }
+        title = value(titleField).ifEmpty { listOf(categoryText, note, where).first { it.isNotEmpty() } }
         subtitle = if (subtitleField == app.wallettracker.data.RowField.NONE) "" else
-            listOf(value(subtitleField), linkLine, note, t.place.trim()).firstOrNull { it.isNotEmpty() && it != title }.orEmpty()
+            listOf(value(subtitleField), linkLine, note, where).firstOrNull { it.isNotEmpty() && it != title }.orEmpty()
     }
     val currency = data.currencyOf(t)
     val (sign, color) = when (t.kind) {
@@ -416,7 +421,14 @@ fun TxRow(
         }
         Spacer(Modifier.width(16.dp * scale))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp * scale)) {
-            Text(title, style = MaterialTheme.typography.titleMedium.s(), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.titleMedium.s(), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                // Part of a trip: a small suitcase (the user's choice: trip entries show everywhere, marked).
+                if (t.tripId != null) {
+                    Spacer(Modifier.width(6.dp))
+                    Icon(Icons.Rounded.Luggage, stringResource(R.string.trip_mark), Modifier.size(16.dp * scale), tint = MaterialTheme.colorScheme.primary)
+                }
+            }
             if (subtitle.isNotEmpty()) {
                 Text(subtitle, style = MaterialTheme.typography.bodyMedium.s(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
