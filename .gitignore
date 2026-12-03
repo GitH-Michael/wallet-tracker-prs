@@ -17,6 +17,9 @@
 !/CHANGELOG.md
 !/docs/
 !/.github/
+!/tools/
+/tools/*
+!/tools/geo/
 
 # Build output and machine-specific files
 .gradle/
