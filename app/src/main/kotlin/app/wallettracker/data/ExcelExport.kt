@@ -65,7 +65,7 @@ object ExcelExport {
             }
             val signedMain = when (t.kind) {
                 TxKind.TRANSFER -> 0L
-                else -> data.fx.toMain(signed, cur)
+                else -> data.fx.toMainOrNull(signed, cur)
             }
             val to = if (t.kind == TxKind.TRANSFER) {
                 val toAcc = data.accountById[t.toAccountId]
@@ -87,7 +87,7 @@ object ExcelExport {
                 Text(to),
                 money(signed),
                 Text(cur),
-                money(signedMain),
+                signedMain?.let { money(it) } ?: Empty,
                 if (t.fee > 0) money(t.fee) else Empty,
                 Text(t.splits.joinToString("; ") { "${accName(it.accountId)}: ${BigDecimal.valueOf(it.amount, 2).toPlainString()}" }),
                 Text(if (!t.hasParts) "" else t.parts.joinToString("; ") { p ->
@@ -110,7 +110,7 @@ object ExcelExport {
                 val b = balances[a.id] ?: 0L
                 listOf(
                     Text(a.name), Text(labels.accountType(a.type)), Text(a.currency),
-                    money(a.startBalance), money(b), money(data.fx.toMain(b, a.currency)),
+                    money(a.startBalance), money(b), data.fx.toMainOrNull(b, a.currency)?.let { money(it) } ?: Empty,
                     Text(if (a.archived) labels.yes else labels.no),
                 )
             },

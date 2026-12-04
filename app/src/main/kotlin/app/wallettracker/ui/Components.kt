@@ -439,7 +439,7 @@ fun TxRow(
             val under = when {
                 t.kind == TxKind.TRANSFER && t.fee > 0 -> stringResource(R.string.fee_short, formatMoney(t.fee, currency, LocalPrivacy.current))
                 t.kind == TxKind.TRANSFER -> ""
-                currency != data.mainCurrency -> "≈ " + formatMoney(data.fx.toMain(t.amount, currency), data.mainCurrency, LocalPrivacy.current)
+                currency != data.mainCurrency -> data.fx.toMainOrNull(t.amount, currency)?.let { "≈ " + formatMoney(it, data.mainCurrency, LocalPrivacy.current) }.orEmpty()
                 else -> accounts
             }
             if (under.isNotEmpty()) {

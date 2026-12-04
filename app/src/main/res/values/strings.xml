@@ -267,7 +267,7 @@
     <string name="change_main_title">Make %1$s the main currency?</string>
     <string name="change_main_text">Totals will be shown in the new currency and the exchange rates will be recalculated.</string>
     <string name="change">Change</string>
-    <string name="missing_rates">Set an exchange rate for %1$s</string>
+    <string name="missing_rates">Not counted in the total: no exchange rate yet for %1$s</string>
     <string name="implied_rate">Rate of this transfer: %1$s</string>
     <string name="use_rate_for_totals">Use this rate for the total balance</string>
     <string name="recurring">Recurring entries</string>

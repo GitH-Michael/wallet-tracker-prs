@@ -265,7 +265,7 @@
     <string name="change_main_title">Rendere %1$s la valuta principale?</string>
     <string name="change_main_text">I totali saranno mostrati nella nuova valuta e i tassi di cambio verranno ricalcolati.</string>
     <string name="change">Cambia</string>
-    <string name="missing_rates">Imposta il cambio per %1$s</string>
+    <string name="missing_rates">Non conteggiati nel totale: manca ancora il cambio per %1$s</string>
     <string name="implied_rate">Cambio di questo trasferimento: %1$s</string>
     <string name="use_rate_for_totals">Usa questo cambio per il saldo totale</string>
     <string name="recurring">Movimenti ricorrenti</string>

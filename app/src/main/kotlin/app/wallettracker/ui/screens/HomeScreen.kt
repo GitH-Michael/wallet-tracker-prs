@@ -294,7 +294,7 @@ fun HomePanel(section: HomeSection, size: Int, model: HomeModel, privacy: Boolea
                             Text(Currencies.flag(cur), fontSize = 16.sp)
                             Spacer(Modifier.width(8.dp))
                             MoneyText(v, cur, Modifier.weight(1f), style = if (size == 2) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge)
-                            if (cur != currency) {
+                            if (cur != currency && data.fx.hasRate(cur)) {
                                 Text(
                                     "≈ " + formatMoney(data.fx.toMain(v, cur), currency, LocalPrivacy.current),
                                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -391,7 +391,7 @@ private fun EmptyPanel(title: Int, hint: Int) {
 }
 
 @Composable
-private fun AccountsCard(data: AppData, balances: Map<Long, Long>, privacy: Boolean, onAccount: (Long) -> Unit, onManage: () -> Unit, size: Int = 1) {
+internal fun AccountsCard(data: AppData, balances: Map<Long, Long>, privacy: Boolean, onAccount: (Long) -> Unit, onManage: () -> Unit, size: Int = 1) {
     val accounts = data.activeAccounts
     SectionCard(Modifier.animateContentSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -439,9 +439,10 @@ private fun AccountsCard(data: AppData, balances: Map<Long, Long>, privacy: Bool
                         Spacer(Modifier.width(8.dp))
                         Column(horizontalAlignment = Alignment.End) {
                             MoneyText(balances[a.id] ?: 0L, a.currency, fontWeight = FontWeight.Medium)
-                            if (a.currency != data.mainCurrency && size > 0) {
+                            val inMain = data.fx.toMainOrNull(balances[a.id] ?: 0L, a.currency)
+                            if (a.currency != data.mainCurrency && size > 0 && inMain != null) {
                                 Text(
-                                    "≈ " + formatMoney(data.fx.toMain(balances[a.id] ?: 0L, a.currency), data.mainCurrency, LocalPrivacy.current),
+                                    "≈ " + formatMoney(inMain, data.mainCurrency, LocalPrivacy.current),
                                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }

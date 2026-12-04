@@ -355,6 +355,6 @@ data class AppData(
 
     /** Currencies used by accounts that have no exchange rate yet. */
     val missingRates: List<String> by lazy {
-        accounts.map { it.currency }.distinct().filter { it != mainCurrency && it !in rates }
+        accounts.map { it.currency }.distinct().filter { !fx.hasRate(it) }
     }
 }

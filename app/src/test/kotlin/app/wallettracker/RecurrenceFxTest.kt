@@ -54,6 +54,16 @@ class RecurrenceFxTest {
     )
 
     @Test
+    fun accountWithoutRateIsLeftOutOfTotalUntilRateArrives() {
+        // No BRL rate yet: the 620 R$ are not counted 1:1, only the 1000 €.
+        val noRate = data().copy(rates = emptyMap())
+        assertEquals(100_000L, Calc.totalInMain(noRate))
+        assertEquals(listOf("BRL"), noRate.missingRates)
+        // Once the rate arrives, it counts: 1000 € + 620 R$ / 6.2 = 1100 €.
+        assertEquals(110_000L, Calc.totalInMain(data()))
+    }
+
+    @Test
     fun totalAndSpendingAreConvertedToMainCurrency() {
         val today = LocalDate.now().toEpochDay()
         val d = data(Txn(id = 1, kind = TxKind.EXPENSE, date = today, amount = 6_200, accountId = 2))
