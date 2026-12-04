@@ -372,7 +372,7 @@ fun EditTransactionScreen(
             when {
                 currency == main -> vm.setRate(toCurrency, implied)
                 toCurrency == main -> vm.setRate(currency, 1.0 / implied)
-                else -> data.fx.perMain(currency)?.let { vm.setRate(toCurrency, it * implied) }
+                else -> data.fx.perMain(currency)?.takeIf { it > 0.0 }?.let { vm.setRate(toCurrency, it * implied) }
             }
         }
         val base =
