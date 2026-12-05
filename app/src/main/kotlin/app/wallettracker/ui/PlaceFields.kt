@@ -3,6 +3,16 @@
 package app.wallettracker.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.material3.Switch
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -63,7 +73,11 @@ import app.wallettracker.ui.theme.WShape
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Where something was bought: a city ("" if [online]) and its country. */
+/**
+ * Where something was bought: the city and its country, and whether it was bought [online]. Online is how
+ * it was bought, not a place: a phone plan bought online still has its country, a cinema ticket bought on
+ * a website still has the cinema's city.
+ */
 data class PlaceValue(val city: String = "", val country: String = "", val online: Boolean = false)
 
 /** A city offered while typing: one of the user's own, or from the world list. */
@@ -89,19 +103,18 @@ private fun ownCities(data: AppData, typed: String, country: String): List<CityO
         .map { CityOption(it.city, it.country, "", true) }
 }
 
-/** The city (or online) last used with this store, to fill in by itself. */
+/** The city, country and online last used with this store, to fill in by itself. */
 fun storeHome(data: AppData, store: String): PlaceValue? {
     val s = store.trim()
     if (s.isEmpty()) return null
-    val t = data.transactions.firstOrNull { it.place.trim().equals(s, ignoreCase = true) && (it.online || it.city.isNotBlank()) } ?: return null
+    val t = data.transactions.firstOrNull { it.place.trim().equals(s, ignoreCase = true) && (it.online || it.city.isNotBlank() || it.country.isNotBlank()) } ?: return null
     return PlaceValue(t.city.trim(), t.country, t.online)
 }
 
 /**
  * The place block of an entry (the user's design): the city, typed by hand with quick suggestions (the
  * user's own cities first, then the world's), and next to it a small box with the country, remembered
- * for next time. "Online" (or "sito", "website"…) means bought online. Below: the store; picking a store
- * used before fills in its city.
+ * for next time. Below: the store (picking a store used before fills in its city), then "bought online".
  */
 @Composable
 fun PlaceBlock(
@@ -118,8 +131,76 @@ fun PlaceBlock(
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         CityCountryRow(data, place, onPlace, onCountryChosen)
         if (showStore) StoreField(data, store, categoryId, subcategoryId, onStore) { picked ->
-            // A store used before brings its city, unless a city is already there.
-            if (place.city.isBlank() && !place.online) storeHome(data, picked)?.let { onPlace(it) }
+            // A store used before brings its city, country and "online", unless a city is already there.
+            if (place.city.isBlank()) storeHome(data, picked)?.let { home ->
+                onPlace(PlaceValue(home.city, home.country.ifBlank { place.country }, home.online || place.online))
+                if (home.country.isNotBlank()) onCountryChosen(home.country)
+            }
+        }
+        OnlineSwitch(place.online) { onPlace(place.copy(online = it)) }
+    }
+}
+
+/** "Bought online": a website or an app, also for a real place (a cinema ticket bought on its site). */
+@Composable
+fun OnlineSwitch(online: Boolean, onChange: (Boolean) -> Unit) {
+    Surface(
+        onClick = { onChange(!online) },
+        shape = WShape.field,
+        color = if (online) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, if (online) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth().animateContentSize(),
+    ) {
+        Row(Modifier.padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Language, null, tint = if (online) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.place_bought_online), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.place_bought_online_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(checked = online, onCheckedChange = onChange)
+        }
+    }
+}
+
+/**
+ * A text field with suggestions under it, as one block. The list opens while typing and closes the moment
+ * one is picked (picking means it's the right one); it opens again only when the user types. When it
+ * opens, the block scrolls up so the list isn't hidden under the keyboard.
+ */
+@Composable
+private fun <T> SuggestField(
+    text: String,
+    onText: (String) -> Unit,
+    options: List<T>,
+    onPick: (T) -> Unit,
+    startPicked: Boolean,
+    field: @Composable (Modifier, (String) -> Unit) -> Unit,
+    side: @Composable () -> Unit = {},
+    row: @Composable (T, () -> Unit) -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    var picked by remember { mutableStateOf(startPicked) }
+    val bring = remember { BringIntoViewRequester() }
+    val open = focused && !picked && options.isNotEmpty()
+    LaunchedEffect(open) { if (open) { delay(220); runCatching { bring.bringIntoView() } } }
+    Column(Modifier.bringIntoViewRequester(bring), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            field(Modifier.weight(1f).onFocusChanged { focused = it.isFocused }) { v -> picked = false; onText(v) }
+            side()
+        }
+        AnimatedVisibility(open, enter = fadeIn(tween(140)) + expandVertically(tween(180)), exit = fadeOut(tween(90)) + shrinkVertically(tween(140))) {
+            Surface(
+                shape = WShape.field, color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 2.dp, shadowElevation = 2.dp,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(vertical = 4.dp)) {
+                    options.forEachIndexed { i, o ->
+                        if (i > 0) HorizontalDivider(Modifier.padding(start = 58.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        row(o) { picked = true; onPick(o) }
+                    }
+                }
+            }
         }
     }
 }
@@ -131,14 +212,9 @@ fun CityCountryRow(data: AppData, place: PlaceValue, onPlace: (PlaceValue) -> Un
     LaunchedEffect(Unit) {
         if (!ready) { withContext(Dispatchers.Default) { runCatching { Geo.loadCities(ctx.applicationContext) } }; ready = Geo.citiesReady }
     }
-    val onlineLabel = stringResource(R.string.place_online)
-    var text by remember { mutableStateOf(if (place.online) onlineLabel else place.city) }
+    var text by remember { mutableStateOf(place.city) }
     // Follows changes made from outside (e.g. a store filling in its city).
-    LaunchedEffect(place) {
-        val shown = if (place.online) onlineLabel else place.city
-        if (Geo.norm(shown) != Geo.norm(text) && !(place.online && Geo.isOnlineWord(text))) text = shown
-    }
-    var focused by remember { mutableStateOf(false) }
+    LaunchedEffect(place.city) { if (Geo.norm(place.city) != Geo.norm(text)) text = place.city }
     var pickCountry by remember { mutableStateOf(false) }
     val options = remember(data, text, place.country, ready) {
         val q = Geo.norm(text)
@@ -150,56 +226,52 @@ fun CityCountryRow(data: AppData, place: PlaceValue, onPlace: (PlaceValue) -> Un
             .filter { q.isEmpty() || Geo.norm(it.city) != q || it.country != place.country }
             .take(5)
     }
-    val q = Geo.norm(text)
-    val offerOnline = !place.online && (q.isEmpty() || listOf("online", "website", "sito", "internet").any { it.startsWith(q) })
 
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    SuggestField(
+        text = text,
+        onText = { v ->
+            if (Geo.isOnlineWord(v)) { // the old habit: "online" typed as the city turns the switch on
+                text = ""
+                onPlace(PlaceValue("", place.country, true))
+            } else {
+                text = v
+                onPlace(place.copy(city = v.trim()))
+            }
+        },
+        options = options,
+        onPick = { o ->
+            text = o.city
+            onPlace(place.copy(city = o.city, country = o.country.ifBlank { place.country }))
+            if (o.country.isNotBlank()) onCountryChosen(o.country)
+        },
+        startPicked = place.city.isNotBlank(),
+        field = { mod, change ->
             OutlinedTextField(
                 value = text,
-                onValueChange = { v ->
-                    text = v
-                    val online = Geo.isOnlineWord(v)
-                    onPlace(PlaceValue(if (online) "" else v.trim(), place.country, online))
-                },
+                onValueChange = change,
                 label = { Text(stringResource(R.string.place_city)) },
                 placeholder = { Text(stringResource(R.string.place_city_hint)) },
-                leadingIcon = { Icon(if (place.online) Icons.Rounded.Language else Icons.Rounded.LocationCity, null) },
+                leadingIcon = { Icon(Icons.Rounded.LocationCity, null) },
                 trailingIcon = {
-                    if (text.isNotEmpty()) IconButton(onClick = { text = ""; onPlace(PlaceValue("", place.country, false)) }) {
+                    if (text.isNotEmpty()) IconButton(onClick = { text = ""; onPlace(place.copy(city = "")) }) {
                         Icon(Icons.Rounded.Close, stringResource(R.string.clear))
                     }
                 },
                 singleLine = true,
-                modifier = Modifier.weight(1f).onFocusChanged { focused = it.isFocused },
+                modifier = mod,
                 shape = WShape.field,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
             )
-            CountryBox(place.country, enabled = !place.online) { pickCountry = true }
-        }
-        AnimatedVisibility(focused && (options.isNotEmpty() || offerOnline)) {
-            Surface(shape = WShape.field, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(vertical = 4.dp)) {
-                    if (offerOnline) SuggestionRow(Icons.Rounded.Language, "", onlineLabel, stringResource(R.string.place_online_hint)) {
-                        text = onlineLabel
-                        onPlace(PlaceValue("", place.country, true))
-                    }
-                    options.forEach { o ->
-                        val sub = listOf(o.region, Geo.countryName(o.country)).filter { it.isNotBlank() && it != o.city }.joinToString(", ")
-                        SuggestionRow(if (o.mine) Icons.Rounded.History else null, Geo.flag(o.country), o.city, sub) {
-                            text = o.city
-                            onPlace(PlaceValue(o.city, o.country, false))
-                            if (o.country.isNotBlank()) onCountryChosen(o.country)
-                        }
-                    }
-                }
-            }
-        }
+        },
+        side = { CountryBox(place.country) { pickCountry = true } },
+    ) { o, pick ->
+        val sub = listOf(o.region, Geo.countryName(o.country)).filter { it.isNotBlank() && it != o.city }.joinToString(", ")
+        SuggestionRow(if (o.mine) Icons.Rounded.History else null, Geo.flag(o.country), o.city, sub, pick)
     }
     if (pickCountry) {
         CountryPickerSheet(data, place.country, onDismiss = { pickCountry = false }) { cc ->
             pickCountry = false
-            onPlace(place.copy(country = cc, online = false))
+            onPlace(place.copy(country = cc))
             onCountryChosen(cc)
         }
     }
@@ -226,9 +298,9 @@ private fun SuggestionRow(icon: androidx.compose.ui.graphics.vector.ImageVector?
 
 /** The small box next to the city: the country's flag and code. */
 @Composable
-private fun CountryBox(country: String, enabled: Boolean, onClick: () -> Unit) {
+private fun CountryBox(country: String, onClick: () -> Unit) {
     Surface(
-        onClick = onClick, enabled = enabled, shape = WShape.field,
+        onClick = onClick, shape = WShape.field,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.padding(top = 8.dp).width(84.dp).height(56.dp),
@@ -236,7 +308,7 @@ private fun CountryBox(country: String, enabled: Boolean, onClick: () -> Unit) {
         Column(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalArrangement = Arrangement.Center) {
             Text(stringResource(R.string.place_country), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             Text(
-                if (!enabled) "—" else if (country.isBlank()) "＋" else "${Geo.flag(country)} $country",
+                if (country.isBlank()) "＋" else "${Geo.flag(country)} $country",
                 style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1,
             )
         }
@@ -283,46 +355,53 @@ fun CountryPickerSheet(data: AppData, current: String, onDismiss: () -> Unit, on
     }
 }
 
-/** The store, typed by hand: suggestions from stores used before appear right away (one tap fills it). */
+/**
+ * The store, typed by hand. Stores used before are suggested from the 3rd character typed (spaces count);
+ * a new store has nothing to suggest the first time. Picking one closes the list and fills it in.
+ */
 @Composable
 fun StoreField(data: AppData, store: String, categoryId: Long?, subcategoryId: Long?, onChange: (String) -> Unit, onPicked: (String) -> Unit = {}) {
-    var focused by remember { mutableStateOf(false) }
-    val hits = remember(data, store, categoryId, subcategoryId) { Suggest.places(data, store, categoryId, subcategoryId, limit = 5, minChars = 1) }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        OutlinedTextField(
-            value = store,
-            onValueChange = { v ->
-                onChange(v)
-                // Typed in full, exactly as before: same as picking it.
-                if (data.transactions.any { it.place.isNotBlank() && it.place.trim().equals(v.trim(), ignoreCase = true) }) onPicked(v.trim())
-            },
-            label = { Text(stringResource(R.string.place_store)) },
-            placeholder = { Text(stringResource(R.string.place_store_hint)) },
-            leadingIcon = { Icon(Icons.Rounded.Storefront, null) },
-            trailingIcon = { if (store.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Rounded.Close, stringResource(R.string.clear)) } },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
-            shape = WShape.field,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-        )
-        AnimatedVisibility(focused && hits.isNotEmpty()) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                hits.forEach { p ->
-                    SuggestionChip(
-                        onClick = { onChange(p); onPicked(p) },
-                        label = { Text(p, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        icon = { Icon(Icons.Rounded.Storefront, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary) },
-                    )
-                }
-            }
-        }
+    val hits = remember(data, store, categoryId, subcategoryId) { Suggest.places(data, store, categoryId, subcategoryId, limit = 5, minChars = 3) }
+    SuggestField(
+        text = store,
+        onText = { v ->
+            onChange(v)
+            // Typed in full, exactly as before: same as picking it.
+            if (data.transactions.any { it.place.isNotBlank() && it.place.trim().equals(v.trim(), ignoreCase = true) }) onPicked(v.trim())
+        },
+        options = hits,
+        onPick = { p -> onChange(p); onPicked(p) },
+        startPicked = store.isNotBlank(),
+        field = { mod, change ->
+            OutlinedTextField(
+                value = store,
+                onValueChange = change,
+                label = { Text(stringResource(R.string.place_store)) },
+                placeholder = { Text(stringResource(R.string.place_store_hint)) },
+                leadingIcon = { Icon(Icons.Rounded.Storefront, null) },
+                trailingIcon = { if (store.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Rounded.Close, stringResource(R.string.clear)) } },
+                singleLine = true,
+                modifier = mod,
+                shape = WShape.field,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+            )
+        },
+    ) { p, pick ->
+        val home = storeHome(data, p)
+        val sub = home?.let { h -> listOfNotNull(h.city.ifBlank { null }, Geo.countryName(h.country).ifBlank { null }).joinToString(", ") }.orEmpty()
+        SuggestionRow(Icons.Rounded.Storefront, "", p, sub, pick)
     }
 }
 
-/** "🇧🇷 Rio de Janeiro", "🌐 Online" or "". */
+/** "🇫🇷 Lyon", "🇫🇷 Lyon · 🌐 Online", "🇮🇹 Italia · 🌐 Online", "🌐 Online" or "". */
 @Composable
-fun placeLabel(city: String, country: String, online: Boolean): String = when {
-    online -> "🌐 " + stringResource(R.string.place_online)
-    city.isNotBlank() -> (Geo.flag(country).let { if (it.isEmpty()) "" else "$it " }) + city.trim()
-    else -> ""
+fun placeLabel(city: String, country: String, online: Boolean): String {
+    val flag = Geo.flag(country).let { if (it.isEmpty()) "" else "$it " }
+    val where = when {
+        city.isNotBlank() -> flag + city.trim()
+        online && country.isNotBlank() -> flag + Geo.countryName(country)
+        else -> ""
+    }
+    val web = if (online) "🌐 " + stringResource(R.string.place_online) else ""
+    return listOf(where, web).filter { it.isNotEmpty() }.joinToString(" · ")
 }

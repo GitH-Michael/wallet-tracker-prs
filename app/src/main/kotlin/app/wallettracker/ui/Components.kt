@@ -1,5 +1,7 @@
 package app.wallettracker.ui
 
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import app.wallettracker.ui.theme.WShape
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -140,6 +142,68 @@ fun MoneyText(
     )
 }
 
+/** Whether amounts paid in another currency also show the main-currency equivalent, small (Settings → Currencies). */
+val LocalShowMain = staticCompositionLocalOf { true }
+
+/** "≈ € 12,30" for an amount paid in [currency], or "" when it's the main currency or the setting is off. */
+@Composable
+fun mainEquivalent(cents: Long, currency: String, data: app.wallettracker.data.AppData, sign: Sign = Sign.NONE): String =
+    if (!LocalShowMain.current || currency.isBlank() || currency == data.mainCurrency) ""
+    else "≈ " + formatMoney(data.fx.toMain(cents, currency), data.mainCurrency, LocalPrivacy.current, sign)
+
+/**
+ * An amount as paid (the purchase's currency), and below it, small, the same in the main currency — only
+ * when it was paid in another currency and the setting is on (the user's design).
+ */
+@Composable
+fun PaidAmount(
+    cents: Long,
+    currency: String,
+    data: app.wallettracker.data.AppData,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.titleMedium,
+    color: Color = Color.Unspecified,
+    sign: Sign = Sign.NONE,
+    fontWeight: FontWeight? = FontWeight.SemiBold,
+    align: Alignment.Horizontal = Alignment.End,
+) {
+    Column(modifier, horizontalAlignment = align) {
+        MoneyText(cents, currency, style = style, color = color, sign = sign, fontWeight = fontWeight)
+        val small = mainEquivalent(cents, currency, data, sign)
+        if (small.isNotEmpty()) Text(small, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+    }
+}
+
+/**
+ * A total of amounts paid in different currencies ([byCurrency]: currency → amount as paid).
+ * - One currency: that amount big, and the main-currency equivalent small below (if the setting is on).
+ * - Several: the total in the main currency big, and each currency as paid on its own small line below
+ *   (the user's choice, 5 Dec 2026).
+ */
+@Composable
+fun MixedTotal(
+    byCurrency: Map<String, Long>,
+    data: app.wallettracker.data.AppData,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.titleMedium,
+    color: Color = Color.Unspecified,
+    sign: Sign = Sign.NONE,
+    fontWeight: FontWeight? = FontWeight.SemiBold,
+    align: Alignment.Horizontal = Alignment.End,
+) {
+    val parts = byCurrency.filterValues { it != 0L }
+    when {
+        parts.isEmpty() -> PaidAmount(0, data.mainCurrency, data, modifier, style, color, sign, fontWeight, align)
+        parts.size == 1 -> parts.entries.first().let { (cur, v) -> PaidAmount(v, cur, data, modifier, style, color, sign, fontWeight, align) }
+        else -> Column(modifier, horizontalAlignment = align) {
+            MoneyText(parts.entries.sumOf { (cur, v) -> data.fx.toMain(v, cur) }, data.mainCurrency, style = style, color = color, sign = sign, fontWeight = fontWeight)
+            parts.entries.sortedByDescending { (cur, v) -> kotlin.math.abs(data.fx.toMain(v, cur)) }.forEach { (cur, v) ->
+                Text(formatMoney(v, cur, LocalPrivacy.current, sign), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+        }
+    }
+}
+
 /** Round coloured badge with an icon, used for categories and accounts. */
 @Composable
 fun IconBadge(icon: ImageVector, color: Color, size: Dp = 40.dp, filled: Boolean = false) {
@@ -189,7 +253,11 @@ fun SectionCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, co
     val shape = WShape.card
     val border = cardBorder()
     if (onClick != null) {
-        Card(onClick = onClick, modifier = modifier.fillMaxWidth(), shape = shape, colors = colors, border = border) {
+        // Pressed: the card sinks a little (a soft, quick feedback), then springs back.
+        val src = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+        val pressed by src.collectIsPressedAsState()
+        val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.975f else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 900f), label = "press")
+        Card(onClick = onClick, modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }, shape = shape, colors = colors, border = border, interactionSource = src) {
             Column(Modifier.padding(20.dp), content = content)
         }
     } else {
@@ -384,8 +452,8 @@ fun TxRow(
         val categoryText = (if (isFee) stringResource(R.string.fees) else category?.displayName(ctx) ?: stringResource(R.string.uncategorized)) +
             (if (t.hasParts) " +${t.parts.size - 1}" else "")
         val feeSub = stringResource(R.string.fee_sub)
-        // The store, else the city (or "Online").
-        val where = t.place.trim().ifEmpty { if (t.online) stringResource(R.string.place_online) else t.city.trim() }
+        // The store, else the city, else "Online".
+        val where = t.place.trim().ifEmpty { t.city.trim() }.ifEmpty { if (t.online) stringResource(R.string.place_online) else "" }
         fun value(f: app.wallettracker.data.RowField): String = when (f) {
             app.wallettracker.data.RowField.CATEGORY -> categoryText
             app.wallettracker.data.RowField.SUBCATEGORY -> if (isFee) feeSub else sub?.label(ctx).orEmpty()
@@ -439,8 +507,7 @@ fun TxRow(
             val under = when {
                 t.kind == TxKind.TRANSFER && t.fee > 0 -> stringResource(R.string.fee_short, formatMoney(t.fee, currency, LocalPrivacy.current))
                 t.kind == TxKind.TRANSFER -> ""
-                currency != data.mainCurrency -> "≈ " + formatMoney(data.fx.toMain(t.amount, currency), data.mainCurrency, LocalPrivacy.current)
-                else -> accounts
+                else -> mainEquivalent(t.amount, currency, data).ifEmpty { accounts }
             }
             if (under.isNotEmpty()) {
                 Text(
@@ -498,7 +565,7 @@ fun SignedAmountField(
             )
         }
         Spacer(Modifier.width(8.dp))
-        androidx.compose.material3.OutlinedTextField(
+        app.wallettracker.ui.MoneyField(
             value = abs,
             onValueChange = { v -> if (Money.isValidInput(v)) onChange((if (negative) "-" else "") + v) },
             label = label?.let { { Text(it) } },
@@ -521,6 +588,39 @@ fun LabeledValue(label: String, cents: Long, currency: String, color: Color, mod
         // titleMedium keeps the normal font in every theme, so three amounts always fit side by side.
         MoneyText(cents, currency, color = color, sign = sign, style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp), fontWeight = FontWeight.SemiBold)
     }
+}
+
+/**
+ * [MixedTotal] on one line, for tight spots (day headers): the big text and the small one.
+ * One currency: ("−R$ 120,00", "≈ −€ 20,00"). Several: ("−€ 35,00", "R$ 50,00 · € 20,00").
+ */
+@Composable
+fun inlineTotal(byCurrency: Map<String, Long>, data: app.wallettracker.data.AppData, sign: Sign = Sign.NONE): Pair<String, String> {
+    val privacy = LocalPrivacy.current
+    val parts = byCurrency.filterValues { it != 0L }
+    return when {
+        parts.isEmpty() -> formatMoney(0, data.mainCurrency, privacy) to ""
+        parts.size == 1 -> parts.entries.first().let { (cur, v) -> formatMoney(v, cur, privacy, sign) to mainEquivalent(v, cur, data, sign) }
+        else -> formatMoney(parts.entries.sumOf { (cur, v) -> data.fx.toMain(v, cur) }, data.mainCurrency, privacy, sign) to
+            parts.entries.joinToString(" · ") { (cur, v) -> formatMoney(v, cur, privacy) }
+    }
+}
+
+/** A label over a total of several currencies (see [MixedTotal]). */
+@Composable
+fun LabeledTotal(label: String, byCurrency: Map<String, Long>, data: app.wallettracker.data.AppData, color: Color, modifier: Modifier = Modifier, sign: Sign = Sign.NONE) {
+    Column(modifier) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(2.dp))
+        MixedTotal(byCurrency, data, style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp), color = color, sign = sign, align = Alignment.Start)
+    }
+}
+
+/** Adds up amounts per currency: [items] → currency → total. */
+fun <T> perCurrency(items: Iterable<T>, currency: (T) -> String, amount: (T) -> Long): Map<String, Long> {
+    val m = LinkedHashMap<String, Long>()
+    for (i in items) { val c = currency(i); m[c] = (m[c] ?: 0L) + amount(i) }
+    return m
 }
 
 /** How categories / sub-categories are ordered, and how to change it (provided by the app's root). */

@@ -100,8 +100,12 @@ import app.wallettracker.ui.CurrencyPickerSheet
 import app.wallettracker.ui.Dates
 import app.wallettracker.ui.EmptyState
 import app.wallettracker.ui.HideButton
+import app.wallettracker.ui.LabeledTotal
 import app.wallettracker.ui.LabeledValue
+import app.wallettracker.ui.LocalShowMain
 import app.wallettracker.ui.MoneyText
+import app.wallettracker.ui.PaidAmount
+import app.wallettracker.ui.perCurrency
 import app.wallettracker.ui.SectionCard
 import app.wallettracker.ui.SectionTitle
 import app.wallettracker.ui.formatMoney
@@ -151,7 +155,7 @@ private fun DebtRow(data: AppData, d: Debt, modifier: Modifier = Modifier) {
         }
         Spacer(Modifier.width(8.dp))
         Column(horizontalAlignment = Alignment.End) {
-            MoneyText(data.debtRemaining(d), d.currency, color = if (owesMe) extra.income else extra.expense, fontWeight = FontWeight.SemiBold)
+            PaidAmount(data.debtRemaining(d), d.currency, data, color = if (owesMe) extra.income else extra.expense, style = MaterialTheme.typography.bodyLarge)
             DueLine(d)
         }
     }
@@ -166,8 +170,9 @@ private fun overdueFirst(data: AppData) = compareBy<Debt> { it.dueDate ?: Long.M
 fun DebtsHomeCard(data: AppData, onOpen: () -> Unit, maxRows: Int = 4) {
     val extra = LocalExtraColors.current
     val open = data.openDebts.sortedWith(overdueFirst(data))
-    val owed = open.filter { it.direction == DebtDirection.OWED_TO_ME }.sumOf { data.fx.toMain(data.debtRemaining(it), it.currency) }
-    val owe = open.filter { it.direction == DebtDirection.I_OWE }.sumOf { data.fx.toMain(data.debtRemaining(it), it.currency) }
+    // As lent / borrowed, per currency (the total in the main currency only when they're mixed).
+    val owed = perCurrency(open.filter { it.direction == DebtDirection.OWED_TO_ME }, { it.currency }) { data.debtRemaining(it) }
+    val owe = perCurrency(open.filter { it.direction == DebtDirection.I_OWE }, { it.currency }) { data.debtRemaining(it) }
     SectionCard(onClick = onOpen) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SectionTitle(stringResource(R.string.debts_title), Modifier.weight(1f))
@@ -180,8 +185,8 @@ fun DebtsHomeCard(data: AppData, onOpen: () -> Unit, maxRows: Int = 4) {
         }
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth()) {
-            LabeledValue(stringResource(R.string.debts_owed_to_me), owed, data.mainCurrency, extra.income, Modifier.weight(1f))
-            LabeledValue(stringResource(R.string.debts_i_owe), owe, data.mainCurrency, extra.expense, Modifier.weight(1f))
+            LabeledTotal(stringResource(R.string.debts_owed_to_me), owed, data, extra.income, Modifier.weight(1f))
+            LabeledTotal(stringResource(R.string.debts_i_owe), owe, data, extra.expense, Modifier.weight(1f))
         }
         open.take(maxRows).forEach { d ->
             Spacer(Modifier.height(12.dp))
@@ -233,7 +238,7 @@ fun DebtsScreen(vm: AppViewModel, onBack: () -> Unit, onEdit: (Long) -> Unit, on
                 item { EmptyState(Icons.Rounded.Handshake, stringResource(if (dir == DebtDirection.OWED_TO_ME) R.string.debts_none_owed else R.string.debts_none_owe)) }
             }
             items(open, key = { it.id }) { d ->
-                SectionCard(onClick = { onEdit(d.id) }) {
+                SectionCard(Modifier.animateItem(), onClick = { onEdit(d.id) }) {
                     DebtRow(data, d)
                     val paid = data.debtPaid(d)
                     val origin = d.originTxnId?.let { data.txnById[it] }
@@ -334,10 +339,10 @@ private fun SettleDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settle_title_owed, name)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        text = { app.wallettracker.ui.InlineKeypad {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.settle_text_owed), style = MaterialTheme.typography.bodyMedium)
-                OutlinedTextField(
+                app.wallettracker.ui.MoneyField(
                     value = amountText, onValueChange = { if (Money.isValidInput(it)) amountText = it },
                     label = { Text(stringResource(R.string.amount)) }, suffix = { Text(Money.symbol(accCurrency)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true,
@@ -363,7 +368,7 @@ private fun SettleDialog(
                 }
                 TextButton(onClick = onCloseOnly) { Text(stringResource(R.string.settle_close_only)) }
             }
-        },
+        } },
         confirmButton = {
             Button(onClick = { accountId?.let { if (cents > 0) onIncome(it, cents, day) } }, enabled = accountId != null && cents > 0, shape = WShape.button) {
                 Text(stringResource(R.string.settle_record_income))
@@ -385,7 +390,7 @@ private fun SettleDialog(
 
 @Composable
 private fun MoneyInput(text: String, onChange: (String) -> Unit, symbol: String, modifier: Modifier = Modifier, isError: Boolean = false) {
-    OutlinedTextField(
+    app.wallettracker.ui.MoneyField(
         value = text, onValueChange = { v -> if (Money.isValidInput(v)) onChange(v) },
         placeholder = { Text("0") }, suffix = { Text(symbol) }, isError = isError, singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = WShape.field,
@@ -553,15 +558,22 @@ fun PeopleScreen(vm: AppViewModel, onBack: () -> Unit) {
             if (data.loaded && data.people.isEmpty()) item { EmptyState(Icons.Rounded.Contacts, stringResource(R.string.people_empty)) }
             items(data.people, key = { it.id }) { p ->
                 val mine = data.openDebts.filter { it.personId == p.id }
-                // In the debts' own currency when they all share one (90 BRL, not "14,52 €"); otherwise in the main currency.
-                fun total(dir: DebtDirection): Pair<Long, String> {
-                    val l = mine.filter { it.direction == dir }
-                    val cur = l.map { it.currency }.distinct().singleOrNull()
-                    return if (cur != null) l.sumOf { data.debtRemaining(it) } to cur
-                    else l.sumOf { data.fx.toMain(data.debtRemaining(it), it.currency) } to data.mainCurrency
+                // In the debts' own currency ("R$ 50 · ≈ € 8"); mixed currencies: the main-currency total and each one as lent.
+                val privacy = LocalPrivacy.current
+                val showMain = LocalShowMain.current
+                fun total(dir: DebtDirection): String {
+                    val by = perCurrency(mine.filter { it.direction == dir }, { it.currency }) { data.debtRemaining(it) }.filterValues { it > 0 }
+                    return when {
+                        by.isEmpty() -> ""
+                        by.size == 1 -> by.entries.first().let { (cur, v) ->
+                            formatMoney(v, cur, privacy) + if (showMain && cur != data.mainCurrency) " · ≈ " + formatMoney(data.fx.toMain(v, cur), data.mainCurrency, privacy) else ""
+                        }
+                        else -> formatMoney(by.entries.sumOf { (cur, v) -> data.fx.toMain(v, cur) }, data.mainCurrency, privacy) +
+                            " (" + by.entries.joinToString(" + ") { (cur, v) -> formatMoney(v, cur, privacy) } + ")"
+                    }
                 }
-                val (owesMe, owesMeCur) = total(DebtDirection.OWED_TO_ME)
-                val (iOwe, iOweCur) = total(DebtDirection.I_OWE)
+                val owesMe = total(DebtDirection.OWED_TO_ME)
+                val iOwe = total(DebtDirection.I_OWE)
                 SectionCard(onClick = { editing = p }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         PersonBadge(p.name, null, 44.dp)
@@ -570,8 +582,8 @@ fun PeopleScreen(vm: AppViewModel, onBack: () -> Unit) {
                             Text(p.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             val contact = listOf(p.phone, p.email).filter { it.isNotBlank() }.joinToString(" · ")
                             if (contact.isNotEmpty()) Text(contact, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (owesMe > 0) Text(stringResource(R.string.person_owes_you, formatMoney(owesMe, owesMeCur, LocalPrivacy.current)), color = extra.income, style = MaterialTheme.typography.bodyMedium)
-                            if (iOwe > 0) Text(stringResource(R.string.person_you_owe, formatMoney(iOwe, iOweCur, LocalPrivacy.current)), color = extra.expense, style = MaterialTheme.typography.bodyMedium)
+                            if (owesMe.isNotEmpty()) Text(stringResource(R.string.person_owes_you, owesMe), color = extra.income, style = MaterialTheme.typography.bodyMedium)
+                            if (iOwe.isNotEmpty()) Text(stringResource(R.string.person_you_owe, iOwe), color = extra.expense, style = MaterialTheme.typography.bodyMedium)
                         }
                         // Contact them with the phone's own apps (only what was filled in).
                         if (p.phone.isNotBlank()) {
@@ -686,8 +698,8 @@ fun SplitDialog(vm: AppViewModel, t: Txn, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.split_title)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        text = { app.wallettracker.ui.InlineKeypad {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     stringResource(R.string.split_total, formatMoney(t.amount, cur, privacy)),
                     style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
@@ -724,7 +736,7 @@ fun SplitDialog(vm: AppViewModel, t: Txn, onDismiss: () -> Unit) {
                     )
                 }
             }
-        },
+        } },
         confirmButton = {
             TextButton(enabled = chosen.isNotEmpty() && !tooMuch && shares.values.all { it > 0 }, onClick = { vm.splitExpense(t.id, shares, null); onDismiss() }) {
                 Text(stringResource(R.string.split_confirm))

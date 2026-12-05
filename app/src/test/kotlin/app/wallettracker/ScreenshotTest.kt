@@ -1,5 +1,16 @@
 package app.wallettracker
 
+import app.wallettracker.ui.KeypadHost
+import app.wallettracker.ui.screens.ImportScreen
+import app.wallettracker.domain.StatementCheck
+import androidx.compose.ui.test.onNodeWithTag
+import app.wallettracker.ui.MapView
+import app.wallettracker.ui.WorldMap
+import app.wallettracker.ui.placeCities
+import app.wallettracker.ui.rememberWorld
+import app.wallettracker.domain.Calc
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -495,16 +506,20 @@ class ScreenshotTest {
         compose.onRoot().captureRoboImage("build/screenshots/21_done_mid.png")
     }
 
-    /** The store field: stores used before are suggested right away, while typing (quick, no waiting). */
+    /** The store field: stores used before are suggested from the 3rd character typed (the user's rule). */
     @Test
     fun place_suggestions() {
         withSampleData()
         shot("22_place_empty") { EditTransactionScreen(vm, 0, TxKind.EXPENSE, {}) }
         compose.onNodeWithText("Negozio").performScrollTo().performTextInput("pi")
         compose.waitForIdle()
-        capture("22_place_suggestions")
         val afterTwo = compose.onAllNodesWithText("Pizzeria Da Michele").fetchSemanticsNodes().size
-        org.junit.Assert.assertEquals("suggested after 2 letters", 1, afterTwo)
+        compose.onNodeWithText("pi").performTextInput("z")
+        compose.waitForIdle()
+        capture("22_place_suggestions")
+        val afterThree = compose.onAllNodesWithText("Pizzeria Da Michele").fetchSemanticsNodes().size
+        org.junit.Assert.assertEquals("nothing after 2 letters", 0, afterTwo)
+        org.junit.Assert.assertEquals("suggested from the 3rd letter", 1, afterThree)
     }
 
     /** New entry opened from a purchase's details to add its fee: linked card, 1% / 1.5% / 2%, "through" chips. */
@@ -758,8 +773,7 @@ class ScreenshotTest {
         compose.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextInput("36,50")
         compose.onNodeWithText("Commissione o rimborso?").performScrollTo()
         capture("33_fee_inline")
-        compose.onNodeWithText("Commissione o rimborso?").performClick()
-        compose.onNodeWithText("C'è un rimborso").performClick()
+        compose.onNodeWithText("Rimborso").performScrollTo().performClick()
         compose.onNodeWithText("Arriva su").performScrollTo()
         capture("33_refund_inline")
     }
@@ -960,6 +974,64 @@ class ScreenshotTest {
         shot("41_map_pin", AppTheme.NEON) { MapScreen(vm, true, {}, {}) }
         settleMap()
         capture("41_map_pin")
+    }
+
+    /** 2.2: the political map up close — country colours, states and regions, city names, pins (and a group). */
+    @Test
+    fun map_detail() {
+        withTrips()
+        Geo.states(app)
+        val d = app.repo.data.value
+        val placed = placeCities(d, Calc.spendingByCity(d, d.transactions))
+        val views = listOf(
+            "43_map_world" to MapView(cover = true),
+            "44_map_iberia" to MapView(cover = true).apply { focus(40.2, -6.5, 5f) },
+            "45_map_italy" to MapView(cover = true).apply { focus(43.2, 11.8, 9f) },
+            "46_map_lisbon" to MapView(cover = true).apply { focus(38.9, -9.1, 40f) },
+        )
+        for ((name, view) in views) {
+            swap(name) {
+                val layers = rememberWorld()
+                WorldMap(layers, placed.spots, view, Modifier.fillMaxSize(), panWithOneFinger = true)
+            }
+            settleMap()
+            capture(name)
+        }
+    }
+
+    /** 2.2: the app's own number pad — one separator, and a quick sum (12,5 + 3). */
+    @Test
+    fun number_pad() {
+        withSampleData()
+        shot("47_keypad") { KeypadHost { EditTransactionScreen(vm, 0, TxKind.EXPENSE, {}) } }
+        for (k in listOf("1", "2", ",", "5", "+", "3")) compose.onNodeWithTag("key_$k").performClick()
+        capture("47_keypad")
+        // 12,5 + 3: in the field and on the pad's sum line.
+        org.junit.Assert.assertEquals(2, compose.onAllNodesWithText("15,50", substring = true).fetchSemanticsNodes().size)
+        compose.onNodeWithTag("key_✓").performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithText("15,50", substring = true).assertExists() // the pad closed, the field keeps it
+    }
+
+    /** 2.2: checking an account against a bank statement (two lines typed by hand, two forgotten). */
+    @Test
+    fun statement_check() {
+        withSampleData()
+        val d = app.repo.data.value
+        val acc = d.accounts.first()
+        val today = LocalDate.now().toEpochDay()
+        val fmt = { day: Long -> LocalDate.ofEpochDay(day).format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE) }
+        val mine = d.transactions.filter { it.accountId == acc.id && it.kind == TxKind.EXPENSE && it.date < today }.take(2)
+        val lines = mine.mapIndexed { i, t -> "<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>${fmt(t.date)}<TRNAMT>-${java.math.BigDecimal.valueOf(t.amount, 2)}<FITID>M$i<NAME>${t.note.uppercase().ifBlank { "SHOP" }}" } +
+            listOf("<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>${fmt(today - 2)}<TRNAMT>-18.40<FITID>X1<NAME>FARMACIA CENTRALE", "<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>${fmt(today - 1)}<TRNAMT>-6.90<FITID>X2<NAME>PANETTERIA")
+        val closing = StatementCheck.balanceAt(d, acc.id, today - 1) - 1_840 - 690
+        val ofx = "OFXHEADER:100\nDATA:OFXSGML\n<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>EUR\n<BANKACCTFROM><BANKID>0<ACCTID>1</BANKACCTFROM>\n<BANKTRANLIST>\n" +
+            lines.joinToString("\n") + "\n</BANKTRANLIST><LEDGERBAL><BALAMT>${java.math.BigDecimal.valueOf(closing, 2)}<DTASOF>${fmt(today - 1)}</LEDGERBAL>\n</STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>\n"
+        val f = java.io.File(app.cacheDir, "check.ofx").apply { writeText(ofx) }
+        vm.checkingStatement = true
+        runBlocking { vm.loadStatement(android.net.Uri.fromFile(f)) }
+        vm.importSession.value?.plan?.accountId?.let { if (it != acc.id) vm.setImportAccount(acc.id) }
+        shot("48_statement_check") { ImportScreen(vm, {}, {}, check = true) }
     }
 
     @Test

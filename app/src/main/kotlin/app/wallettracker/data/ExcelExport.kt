@@ -79,7 +79,8 @@ object ExcelExport {
                 Text(if (t.kind == TxKind.TRANSFER) "" else labels.subcategory(t.subcategoryId)),
                 Text(t.note),
                 Text(t.place),
-                Text(if (t.online) labels.online else t.city),
+                // The city; bought online adds "(Online)", or says "Online" when there is no city.
+                Text(when { t.online && t.city.isNotBlank() -> "${t.city} (${labels.online})"; t.online -> labels.online; else -> t.city }),
                 Text(t.country),
                 Text(t.tripId?.let { data.tripById[it]?.name } ?: ""),
                 Text(if (t.isSplit) t.splits.joinToString(" + ") { accName(it.accountId) } else accName(t.accountId)),

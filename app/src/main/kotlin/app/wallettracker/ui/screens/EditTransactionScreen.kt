@@ -416,7 +416,7 @@ fun EditTransactionScreen(
             date = feeParent.date, viaId = feeParent.viaId, city = feeParent.city, country = feeParent.country,
             online = feeParent.online, tripId = feeParent.tripId, parts = emptyList(),
         ) else base
-        if (!toSave.online && toSave.city.isNotBlank()) vm.setLastCountry(toSave.country)
+        if (toSave.country.isNotBlank()) vm.setLastCountry(toSave.country)
         // The fee or refund filled in on this screen is saved together with the payment, linked to it.
         val cents = extraCents ?: 0L
         val child: Txn? = if (!showExtras || cents <= 0L) null else when (extra) {
@@ -590,7 +590,7 @@ fun EditTransactionScreen(
                     )
                 }
                 // The trip it belongs to (set by itself during a trip).
-                if (data.trips.isNotEmpty()) TripField(data, tripId) { tripId = it; tripTouched = true }
+                if (data.trips.isNotEmpty()) TripField(data, tripId, date) { tripId = it; tripTouched = true }
             }
 
             // Links: this payment's own fee/refund (filled in here), or this entry belongs to another one,
@@ -786,14 +786,13 @@ private fun AmountInput(text: String, symbol: String, autoFocus: Boolean, onChan
         prefixStyle = SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = (fontSize.value * 0.6f).sp, fontWeight = FontWeight.Normal),
         placeholderColor = MaterialTheme.colorScheme.outline,
     )
-    BasicTextField(
+    // Typed with the app's own pad (one separator, + and − for quick sums), not the phone's keyboard.
+    app.wallettracker.ui.MoneyBasicField(
         value = text,
         onValueChange = { if (Money.isValidInput(it)) onChange(it) },
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).focusRequester(focus),
         textStyle = style,
         visualTransformation = transformation,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        singleLine = true,
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
     )
 }
@@ -878,7 +877,7 @@ private fun AccountChips(accounts: List<Account>, selected: Long?, onSelect: (Lo
 
 @Composable
 private fun MoneyField(text: String, label: String, symbol: String, onChange: (String) -> Unit) {
-    OutlinedTextField(
+    app.wallettracker.ui.MoneyField(
         value = text,
         onValueChange = { if (Money.isValidInput(it)) onChange(it) },
         label = { Text(label) },
@@ -932,7 +931,7 @@ private fun SplitEditor(
                 ColorDot(Color(a.color))
                 Spacer(Modifier.width(10.dp))
                 Text(a.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                OutlinedTextField(
+                app.wallettracker.ui.MoneyField(
                     value = texts[a.id] ?: "",
                     onValueChange = { v ->
                         if (Money.isValidInput(v)) {
@@ -1038,7 +1037,7 @@ private fun PartsEditor(
                     categories, data.subcategories, r.categoryId, r.subcategoryId, isError = showErrors, data = data, modifier = Modifier.weight(1f),
                 ) { cat, sub -> rows[i] = r.copy(categoryId = cat, subcategoryId = sub) }
                 Spacer(Modifier.width(8.dp))
-                OutlinedTextField(
+                app.wallettracker.ui.MoneyField(
                     value = r.text,
                     onValueChange = { v -> if (Money.isValidInput(v)) rows[i] = r.copy(text = v) },
                     placeholder = { Text("0") },
@@ -1067,39 +1066,27 @@ private fun PartsEditor(
     }
 }
 
-/** The trip of an entry: "✈ Rio ✕", or a button to put it in one. */
+/** The trip of an entry: "✈ Weekend ✕", or a button to put it in one (a sheet with the trips). */
 @Composable
-private fun TripField(data: app.wallettracker.data.AppData, tripId: Long?, onChange: (Long?) -> Unit) {
+private fun TripField(data: app.wallettracker.data.AppData, tripId: Long?, day: Long, onChange: (Long?) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val trip = tripId?.let { data.tripById[it] }
-    Box {
-        if (trip != null) {
-            InputChip(
-                selected = true, onClick = { open = true },
-                label = { Text(trip.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                leadingIcon = { Icon(Icons.Rounded.Luggage, null, Modifier.size(18.dp)) },
-                trailingIcon = { Icon(Icons.Rounded.Close, stringResource(R.string.trip_remove), Modifier.size(18.dp).clickable { onChange(null) }) },
-            )
-        } else {
-            AssistChip(
-                onClick = { open = true },
-                label = { Text(stringResource(R.string.trip_add_to)) },
-                leadingIcon = { Icon(Icons.Rounded.Luggage, null, Modifier.size(18.dp)) },
-            )
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            data.trips.forEach { t ->
-                DropdownMenuItem(
-                    text = { Text(t.name + " · " + Dates.short(t.startDate)) },
-                    leadingIcon = { if (t.id == tripId) Icon(Icons.Rounded.Check, null) },
-                    onClick = { onChange(t.id); open = false },
-                )
-            }
-            if (trip != null) DropdownMenuItem(text = { Text(stringResource(R.string.trip_none)) }, onClick = { onChange(null); open = false })
-        }
+    if (trip != null) {
+        InputChip(
+            selected = true, onClick = { open = true },
+            label = { Text(trip.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            leadingIcon = { Icon(Icons.Rounded.Luggage, null, Modifier.size(18.dp)) },
+            trailingIcon = { Icon(Icons.Rounded.Close, stringResource(R.string.trip_remove), Modifier.size(18.dp).clickable { onChange(null) }) },
+        )
+    } else {
+        AssistChip(
+            onClick = { open = true },
+            label = { Text(stringResource(R.string.trip_add_to)) },
+            leadingIcon = { Icon(Icons.Rounded.Luggage, null, Modifier.size(18.dp)) },
+        )
     }
+    if (open) TripPickerSheet(data, tripId, day, onDismiss = { open = false }) { onChange(it); open = false }
 }
-
 // ---------------------------------------------------------------- linked fee / refund
 
 /** Short description of an entry, for the link card and picker: "Pub · 20 nov 2026 · −7,99 €". */
@@ -1460,7 +1447,7 @@ private fun LockedLine(label: String, value: String) {
 }
 
 /**
- * "Commissione o rimborso?" on a new payment: a menu (Nessuna / Commissione / Rimborso). Choosing one opens
+ * "Commissione o rimborso?" on a new payment: three buttons (Nessuna / Commissione / Rimborso). Choosing one opens
  * its fields right below, so the fee or refund is saved with the payment (no need to save and reopen it).
  * A fee needs only its amount (one tap: 1%, 1,5%, 2%, or the card's own %): everything else is the payment's.
  */
@@ -1473,8 +1460,7 @@ private fun ExtraSection(
     refundDate: Long, onPickRefundDate: () -> Unit, refundNote: String, onRefundNote: (String) -> Unit,
 ) {
     val privacy = app.wallettracker.ui.theme.LocalPrivacy.current
-    var open by remember { mutableStateOf(false) }
-    val options = listOf(null to R.string.extra_none, app.wallettracker.data.LinkKind.FEE to R.string.extra_fee, app.wallettracker.data.LinkKind.REFUND to R.string.extra_refund)
+    val options = listOf(null to R.string.extra_none, app.wallettracker.data.LinkKind.FEE to R.string.extra_seg_fee, app.wallettracker.data.LinkKind.REFUND to R.string.extra_seg_refund)
     val chosen = extra != null
     Surface(
         shape = WShape.card,
@@ -1483,28 +1469,23 @@ private fun ExtraSection(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.animateContentSize()) {
-            Box {
-                Row(
-                    Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 14.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                        Icon(if (extra == app.wallettracker.data.LinkKind.REFUND) Icons.AutoMirrored.Rounded.Undo else Icons.Rounded.Percent, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
+            // The three choices side by side (was a small menu): one tap, and what's chosen is always visible.
+            Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = if (chosen) 10.dp else 14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(36.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                        Icon(if (extra == app.wallettracker.data.LinkKind.REFUND) Icons.AutoMirrored.Rounded.Undo else Icons.Rounded.Percent, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
                     }
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.extra_title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                        Text(stringResource(options.first { it.first == extra }.second), style = MaterialTheme.typography.bodyMedium, color = if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal)
-                    }
-                    Icon(Icons.Rounded.ArrowDropDown, null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(12.dp))
+                    Text(stringResource(R.string.extra_title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                 }
-                androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                    options.forEach { (k, label) ->
-                        androidx.compose.material3.DropdownMenuItem(
-                            text = { Text(stringResource(label), fontWeight = if (k == extra) FontWeight.SemiBold else FontWeight.Normal) },
-                            leadingIcon = { androidx.compose.material3.RadioButton(selected = k == extra, onClick = null) },
-                            onClick = { open = false; onChoose(k) },
-                        )
+                Spacer(Modifier.height(10.dp))
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    options.forEachIndexed { i, (k, label) ->
+                        SegmentedButton(
+                            selected = k == extra, onClick = { onChoose(k) },
+                            shape = SegmentedButtonDefaults.itemShape(i, options.size, WShape.segment),
+                            icon = {}, // no tick: the colour shows the choice, and the words fit
+                        ) { Text(stringResource(label), maxLines = 1, softWrap = false) }
                     }
                 }
             }

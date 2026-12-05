@@ -11,8 +11,30 @@ import kotlin.math.tan
 /** A city of the built-in world list, as offered while typing. */
 data class CityHit(val name: String, val country: String, val region: String, val lat: Double, val lon: Double, val population: Int)
 
-/** One country's outline on the map: rings of projected points (x0, y0, x1, y1…). */
-class CountryShape(val country: String, val rings: List<FloatArray>)
+/**
+ * One country on the map: its colour group (1–7, so neighbours differ), where and from which zoom its name
+ * shows, and its outline as rings of projected points (x0, y0, x1, y1…): [low] for the whole world, [rings]
+ * in detail.
+ */
+class CountryShape(
+    val country: String, val color: Int, val labelX: Float, val labelY: Float, val minLabel: Float,
+    val low: List<FloatArray>, val rings: List<FloatArray>,
+)
+
+/** A state, region or province: name, its region (Italy, France, Spain), label point and zoom, box, outline. */
+class StateShape(
+    val country: String, val name: String, val region: String, val labelX: Float, val labelY: Float, val minLabel: Float,
+    val minX: Float, val minY: Float, val maxX: Float, val maxY: Float, val rings: List<FloatArray>,
+)
+
+/** The cities for the map's names, biggest first ([order]); positions projected like the map. */
+class MapCities internal constructor(
+    val order: IntArray, val x: FloatArray, val y: FloatArray, private val pop: IntArray, private val nameOf: (Int) -> String,
+) {
+    /** People, in thousands. */
+    fun pop(i: Int): Int = pop[i]
+    fun name(i: Int): String = nameOf(i)
+}
 
 /**
  * Places, all offline (nothing is ever looked up on the internet):
@@ -135,7 +157,9 @@ object Geo {
 
     /**
      * Cities whose name (or another name: "Milano" for Milan) starts with what was typed, or has a word that
-     * does. Cities of [country] come first, then bigger ones. Empty until the list is loaded.
+     * does. Big cities come first; the chosen [country] gives its towns a head start, but not so much that
+     * a village there hides a city of a million people elsewhere (Montréal while the box says Italy).
+     * Empty until the list is loaded.
      */
     fun search(typed: String, country: String?, limit: Int = 6): List<CityHit> {
         val ix = index ?: return emptyList()
@@ -153,23 +177,22 @@ object Geo {
             if (score > (best[i] ?: 0)) best[i] = score
         }
         country?.let { ix.byCountry[it] }?.forEach { consider(it) }
-        if (q.length >= 2 && best.size < limit * 4) {
+        if (q.length >= 2) {
+            // The whole world, every time (the list is ordered by country, so no early stop).
             for (p in listOf("\n$q", "\t$q", "|$q")) {
                 var at = ix.keys.indexOf(p)
-                var n = 0
-                while (at >= 0 && n < 4000) {
+                while (at >= 0) {
                     consider(lineOf(ix.keyStart, at))
-                    n++
                     at = ix.keys.indexOf(p, at + 1)
                 }
             }
         }
         val countryId = country?.let { ix.countries.indexOf(it) } ?: -1
+        // Size counts in tens: 1,000 people = 0, 10,000 = 1, 1 million = 3. The chosen country adds 1.5.
+        fun weight(i: Int): Double = kotlin.math.log10(ix.pop[i] + 1.0) + if (ix.country[i].toInt() == countryId) 1.5 else 0.0
         val seen = HashSet<String>()
         return best.entries
-            .sortedWith(compareByDescending<Map.Entry<Int, Int>> { it.value }
-                .thenByDescending { ix.country[it.key].toInt() == countryId }
-                .thenByDescending { ix.pop[it.key] })
+            .sortedWith(compareByDescending<Map.Entry<Int, Int>> { it.value }.thenByDescending { weight(it.key) })
             .map { ix.hit(it.key, regionNames) }
             .filter { seen.add(norm(it.name) + "|" + it.country + "|" + it.region) }
             .take(limit)
@@ -226,6 +249,8 @@ object Geo {
     // ------------------------------------------------------------------ world map
 
     @Volatile private var world: List<CountryShape>? = null
+    @Volatile private var states: List<StateShape>? = null
+    @Volatile private var cities: MapCities? = null
 
     /** Map y of a latitude (Mercator, in degree-like units, north up = smaller y). */
     fun mapY(lat: Double): Float {
@@ -236,29 +261,40 @@ object Geo {
     /** Latitude of a map y (inverse of [mapY]). */
     fun latOf(y: Float): Double = (2 * kotlin.math.atan(kotlin.math.exp(-y * PI / 180)) - PI / 2) * 180 / PI
 
-    /** The countries' outlines, projected (x = longitude, y = [mapY]). Loads once. */
+    /** Rings as stored: count, first point, then small steps (or -128 and a whole point). */
+    private fun DataInputStream.rings(): List<FloatArray> = List(readShort().toInt()) {
+        val n = readInt()
+        val pts = FloatArray(n * 2)
+        var x = readShort().toInt()
+        var y = readShort().toInt()
+        pts[0] = x / 100f; pts[1] = mapY(y / 100.0)
+        for (k in 1 until n) {
+            val dx = readByte().toInt()
+            if (dx == -128) { x = readShort().toInt(); y = readShort().toInt() } else { x += dx; y += readByte().toInt() }
+            pts[2 * k] = x / 100f; pts[2 * k + 1] = mapY(y / 100.0)
+        }
+        pts
+    }
+
+    /** The countries (bundled, offline), projected (x = longitude, y = [mapY]). Loads once. */
     fun world(ctx: Context): List<CountryShape> {
         world?.let { return it }
         synchronized(lock) {
             world?.let { return it }
             val list = ArrayList<CountryShape>()
-            DataInputStream(ctx.assets.open("geo/world.bin").buffered()).use { inp ->
+            DataInputStream(ctx.assets.open("geo/world.bin").buffered(1 shl 16)).use { inp ->
                 val magic = ByteArray(4).also { inp.readFully(it) }
                 require(String(magic) == "WMAP") { "bad map file" }
-                inp.readShort()
+                require(inp.readShort().toInt() == 2) { "old map file" }
                 repeat(inp.readShort().toInt()) {
                     val cc = "${inp.readByte().toInt().toChar()}${inp.readByte().toInt().toChar()}"
-                    val rings = ArrayList<FloatArray>()
-                    repeat(inp.readShort().toInt()) {
-                        val n = inp.readShort().toInt() and 0xffff
-                        val pts = FloatArray(n * 2)
-                        for (k in 0 until n) {
-                            pts[2 * k] = inp.readShort() / 100f
-                            pts[2 * k + 1] = mapY(inp.readShort() / 100.0)
-                        }
-                        rings.add(pts)
-                    }
-                    list.add(CountryShape(cc, rings))
+                    val color = inp.readByte().toInt()
+                    val lx = inp.readShort() / 100f
+                    val ly = mapY(inp.readShort() / 100.0)
+                    val minLabel = inp.readByte() / 10f
+                    val low = inp.rings()
+                    val high = inp.rings()
+                    list.add(CountryShape(cc, color, lx, ly, minLabel, low, high))
                 }
             }
             world = list
@@ -266,6 +302,48 @@ object Geo {
         }
     }
 
+    /** States, regions and provinces of every country (bundled, offline). Loads once. */
+    fun states(ctx: Context): List<StateShape> {
+        states?.let { return it }
+        synchronized(lock) {
+            states?.let { return it }
+            val list = ArrayList<StateShape>()
+            DataInputStream(ctx.assets.open("geo/states.bin").buffered(1 shl 16)).use { inp ->
+                val magic = ByteArray(4).also { inp.readFully(it) }
+                require(String(magic) == "SMAP") { "bad map file" }
+                inp.readShort()
+                repeat(inp.readShort().toInt()) {
+                    val cc = "${inp.readByte().toInt().toChar()}${inp.readByte().toInt().toChar()}"
+                    val name = inp.readUTF()
+                    val region = inp.readUTF()
+                    val lx = inp.readShort() / 100f
+                    val ly = mapY(inp.readShort() / 100.0)
+                    val minLabel = inp.readByte() / 10f
+                    val x0 = inp.readShort() / 100f; val y0 = inp.readShort() / 100.0
+                    val x1 = inp.readShort() / 100f; val y1 = inp.readShort() / 100.0
+                    list.add(StateShape(cc, name, region, lx, ly, minLabel, x0, mapY(y1), x1, mapY(y0), inp.rings()))
+                }
+            }
+            states = list
+            return list
+        }
+    }
+
+    /** The bundled cities for the map's names (after [loadCities]), biggest first; null before. */
+    fun mapCities(): MapCities? {
+        cities?.let { return it }
+        val ix = index ?: return null
+        synchronized(lock) {
+            cities?.let { return it }
+            // Sorted by people without boxing: people in the high bits, the city in the low ones.
+            val keys = LongArray(ix.size) { (ix.pop[it].toLong() shl 32) or it.toLong() }
+            keys.sort()
+            val order = IntArray(ix.size) { (keys[ix.size - 1 - it] and 0xffffffffL).toInt() }
+            val x = FloatArray(ix.size) { ix.lon[it] / 100f }
+            val y = FloatArray(ix.size) { mapY(ix.lat[it] / 100.0) }
+            return MapCities(order, x, y, ix.pop) { ix.name(it) }.also { cities = it }
+        }
+    }
     // ------------------------------------------------------------------ small growable arrays
 
     private class IntArrayBuilder {

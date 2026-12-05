@@ -775,6 +775,8 @@
     <string name="extra_none">Nessuno</string>
     <string name="extra_fee">C\'è una commissione</string>
     <string name="extra_refund">C\'è un rimborso</string>
+    <string name="extra_seg_fee">Commissione</string>
+    <string name="extra_seg_refund">Rimborso</string>
     <string name="extra_fee_amount">Importo della commissione</string>
     <string name="extra_refund_amount">Importo del rimborso</string>
     <string name="extra_fee_hint">Salvata insieme al pagamento: categoria Commissioni, stesso conto, stessa data e stesso tramite.</string>
@@ -903,7 +905,7 @@
     <string name="guide_home_title">La Home</string>
     <string name="guide_home_body">La Home è il riepilogo dei tuoi soldi.\n• Saldo totale: la somma di tutti i conti, convertita nella valuta principale.\n• Questo mese: entrate, uscite e differenza; toccalo per il riepilogo del mese.\n• Budget, obiettivi, crediti e debiti, conti, prossimi ricorrenti e ultimi movimenti: tocca un pannello per aprirlo.\n• In alto: il punto di domanda (Da gestire), l\'occhio (nasconde gli importi) e l\'ingranaggio (Impostazioni).\n• Il tasto + aggiunge un movimento.\nPuoi spostare, ridimensionare e nascondere i pannelli in Impostazioni → Home → Pannelli della Home.</string>
     <string name="guide_add_entry_title">Aggiungere una spesa o un\'entrata</string>
-    <string name="guide_add_entry_body">1. Tocca + (in Home o in Movimenti).\n2. In alto scegli Spesa o Entrata.\n3. Scrivi l\'importo.\n4. Scegli la categoria e, se c\'è, la sottocategoria. Puoi crearne una nuova al momento con «+».\n5. Scegli il conto.\n6. Cambia la data se non è oggi.\n7. Se vuoi: dove (città e negozio), descrizione, Tramite (PayPal e simili), viaggio, commissione o rimborso.\n8. Tocca Salva.\nMentre scrivi la descrizione, l\'app propone la categoria e il conto usati per movimenti simili: un tocco e sono compilati.</string>
+    <string name="guide_add_entry_body">1. Tocca + (in Home o in Movimenti).\n2. In alto scegli Spesa o Entrata.\n3. Scrivi l\'importo con il tastierino dell\'app (un solo separatore; con + e − fai i conti al volo, ✓ per chiudere).\n4. Scegli la categoria e, se c\'è, la sottocategoria. Puoi crearne una nuova al momento con «+».\n5. Scegli il conto.\n6. Cambia la data se non è oggi.\n7. Se vuoi: dove (città e negozio), descrizione, Tramite (PayPal e simili), viaggio, commissione o rimborso.\n8. Tocca Salva.\nMentre scrivi la descrizione, l\'app propone la categoria e il conto usati per movimenti simili: un tocco e sono compilati.</string>
     <string name="guide_transfer_title">Spostare soldi tra i tuoi conti</string>
     <string name="guide_transfer_body">Per un prelievo al bancomat, una ricarica della carta o un cambio di valuta tra due tuoi conti:\n1. Tocca + e scegli Trasferimento interno.\n2. Scrivi l\'importo che esce.\n3. Scegli il conto di partenza e quello di arrivo.\n4. Se c\'è una commissione, scrivila: conta come spesa.\n5. Se i due conti hanno valute diverse, scrivi quanto è arrivato: l\'app calcola il cambio e può usarlo per i totali.\nUn trasferimento non è né una spesa né un\'entrata: i totali del mese non cambiano.</string>
     <string name="guide_edit_delete_title">Modificare o eliminare un movimento</string>
@@ -971,6 +973,50 @@
     <string name="place_country_title">Paese</string>
     <string name="place_online">Online</string>
     <string name="place_online_hint">Comprato su un sito o un\'app</string>
+    <string name="trip_pick_hint">Il viaggio di quel giorno è evidenziato. I viaggi si creano nella scheda Viaggi.</string>
+    <string name="trip_status_past">Passato</string>
+    <string name="trip_covers_day">Quel giorno</string>
+    <plurals name="trip_in_days">
+        <item quantity="one">Domani</item>
+        <item quantity="other">Tra %1$d giorni</item>
+    </plurals>
+    <string name="check_title">Controlla con l\'estratto conto</string>
+    <string name="check_hint">Trova le spese che hai dimenticato di segnare e confronta il saldo con la banca</string>
+    <string name="check_intro">Apri l\'estratto conto di un conto (lo scarichi dal sito o dall\'app della banca). L\'app lo confronta con i tuoi movimenti: ti dice cosa manca, cosa c\'è solo nell\'app e se il saldo torna con quello della banca. Non viene importato niente finché non lo decidi tu.</string>
+    <string name="check_account">Conto da controllare</string>
+    <string name="check_all_good">Tutto torna con la banca</string>
+    <string name="check_nothing_missing">Non manca niente</string>
+    <string name="check_not_matching">Qualcosa non torna</string>
+    <string name="check_found">%1$d righe su %2$d sono già nell\'app</string>
+    <string name="check_bank_at">Banca al %1$s</string>
+    <string name="check_app_at">App al %1$s</string>
+    <string name="check_difference">Differenza</string>
+    <string name="check_bank_missing">Questo file non dice il saldo della banca. Se vuoi confrontarlo, scrivilo qui (lo trovi nell\'estratto conto).</string>
+    <string name="check_bank_type">Saldo della banca al %1$s</string>
+    <string name="check_explained">Aggiungendo queste %1$d righe il saldo torna uguale a quello della banca ✓</string>
+    <string name="check_still_off">Anche aggiungendole resta una differenza di %1$s: guarda le voci che ci sono solo nell\'app.</string>
+    <string name="check_missing_title">Mancano nell\'app (%1$d)</string>
+    <string name="check_missing_hint">Ci sono nell\'estratto conto ma non tra i tuoi movimenti</string>
+    <string name="check_show_all">Mostra tutte (%1$d)</string>
+    <string name="check_only_app_title">Solo nell\'app (%1$d)</string>
+    <string name="check_only_app_hint">Movimenti di questi giorni che la banca non mostra: forse segnati due volte, sul conto sbagliato, con un importo diverso o non ancora passati in banca. Tocca per controllare.</string>
+    <string name="check_all_good_text">Ogni riga dell\'estratto conto è nell\'app e il saldo è uguale.</string>
+    <plurals name="check_lines">
+        <item quantity="one">%1$d riga</item>
+        <item quantity="other">%1$d righe</item>
+    </plurals>
+    <plurals name="check_add_missing">
+        <item quantity="one">Aggiungi la riga mancante</item>
+        <item quantity="other">Aggiungi le %1$d righe mancanti</item>
+    </plurals>
+    <string name="guide_check_title">Trovare le spese dimenticate (controllo con l\'estratto conto)</string>
+    <string name="guide_check_body">1. Scarica l\'estratto conto dal sito o dall\'app della banca.\n2. Impostazioni → Importa → «Controlla con l\'estratto conto» e scegli il file.\n3. Scegli il conto: l\'app mette a confronto il saldo della banca con il suo e ti mostra le righe che mancano.\n4. «Aggiungi le righe mancanti» le porta nella solita revisione (categorie), poi le salva.\n5. Le voci «solo nell\'app» sono da controllare: magari doppie o sul conto sbagliato.</string>
+    <string name="keypad_delete">Cancella (tieni premuto: tutto)</string>
+    <string name="keypad_done">Fatto</string>
+    <string name="show_main_equivalent">Mostra l\'equivalente in %1$s</string>
+    <string name="show_main_equivalent_hint">Gli importi si vedono nella valuta in cui hai pagato (es. US$ 50,00); sotto, in piccolo, quanto fanno in %1$s. Niente se hai pagato già in %1$s.</string>
+    <string name="place_bought_online">Comprato online</string>
+    <string name="place_bought_online_hint">Su un sito o un\'app, anche per un posto vero (es. il biglietto del cinema)</string>
     <string name="place_store">Negozio</string>
     <string name="place_store_hint">Negozio, locale, ristorante o sito</string>
     <!-- 2.1: un pagamento diviso in categorie -->
@@ -1070,7 +1116,7 @@
     <string name="tour_trips_add_title">Nuovo viaggio</string>
     <string name="tour_trips_add_text">Nome, giorni, città e limiti. I movimenti fatti in quei giorni entrano nel viaggio da soli; puoi sempre cambiarlo nel movimento.</string>
     <string name="guide_place_title">Dove: città, paese e negozio</string>
-    <string name="guide_place_body">Quando inserisci un movimento, «Dove» ha tre parti:\n1. Città: inizia a scrivere e sceglila dai suggerimenti (prima le tue città, poi quelle del mondo). Comprato su un sito o un\'app? Scegli «Online».\n2. Il riquadro accanto è il paese: l\'app ricorda l\'ultimo che hai scelto.\n3. Negozio: il negozio, il locale o il sito. Quando un negozio ha la sua città, sceglierlo di nuovo compila la città da solo.\n• Una città che non è nell\'elenco viene salvata come l\'hai scritta; sulla mappa l\'app ti chiede una volta dove si trova.\n• È tutto dentro l\'app: per cercare i luoghi non si usa internet.</string>
+    <string name="guide_place_body">Quando inserisci un movimento, «Dove» ha tre parti:\n1. Città: inizia a scrivere e sceglila dai suggerimenti (prima le tue città, poi quelle del mondo): toccandola la lista si chiude.\n2. Il riquadro accanto è il paese: l\'app ricorda l\'ultimo che hai scelto.\n3. Negozio: il negozio, il locale o il sito. Dalla seconda volta, dopo 3 lettere l\'app propone i negozi già usati; sceglierne uno compila anche la sua città.\n4. «Comprato online»: per quello che compri su un sito o un\'app. Città e paese restano: la ricarica del telefono online ha il suo paese, il biglietto del cinema comprato sul sito ha la città del cinema.\n• Una città che non è nell\'elenco viene salvata come l\'hai scritta; sulla mappa l\'app ti chiede una volta dove si trova.\n• È tutto dentro l\'app: per cercare i luoghi non si usa internet.</string>
     <string name="guide_split_bill_title">Un pagamento, più categorie</string>
     <string name="guide_split_bill_body">Un solo pagamento con dentro cose diverse (es. in un locale: ingresso, drink e cibo)?\n1. Inserisci il movimento con l\'importo intero e scegli la categoria principale.\n2. Accendi «Dividi in categorie».\n3. Aggiungi una parte per ogni altra categoria, con il suo importo.\n4. Alla categoria principale va il resto, così le parti fanno sempre il totale.\n• Resta un solo movimento, come nell\'elenco della banca; grafici e budget contano ogni parte nella sua categoria.</string>
     <string name="guide_trips_title">Viaggi</string>

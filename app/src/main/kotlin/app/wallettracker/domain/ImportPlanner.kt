@@ -46,6 +46,8 @@ data class ImportPlan(
     val pendingAtBank: Int,
     val closingBalance: Long?,
     val lastDate: Long?,
+    /** Entries already in the app that a line of this file matched (imported before, the other side of a transfer, typed by hand). */
+    val matched: Set<Long> = emptySet(),
 )
 
 /**
@@ -77,12 +79,18 @@ object ImportPlanner {
         data.transactions.forEach { t -> if (t.importRef != null && t.involves(accountId)) knownTails += t.importRef.substringAfter('|') }
         data.inbox.forEach { i -> if (i.importRef != null && (i.accountId == null || i.accountId == accountId)) knownTails += i.importRef.substringAfter('|') }
 
+        // Which entry each import id belongs to (to know which entries the file covers).
+        val byRef = HashMap<String, Long>()
+        data.transactions.forEach { t -> t.importRef?.let { byRef[it] = t.id; if (t.involves(accountId)) byRef["tail|" + it.substringAfter('|')] = t.id } }
         val claimed = HashSet<Long>() // existing entries already matched to a line
         var alreadyImported = 0
         var alreadyRecorded = 0
         val out = ArrayList<ImportLine>()
         for ((ref, l) in withRef) {
-            if (ref in known || ref.substringAfter('|') in knownTails) { alreadyImported++; continue }
+            if (ref in known || ref.substringAfter('|') in knownTails) {
+                (byRef[ref] ?: byRef["tail|" + ref.substringAfter('|')])?.let { claimed += it }
+                alreadyImported++; continue
+            }
             val note = clean(l.description)
             val history = account != null && l.date <= account.balanceDate
 
@@ -107,7 +115,7 @@ object ImportPlanner {
         }
         return ImportPlan(
             st.source, accountId, out.sortedByDescending { it.line.date }, alreadyImported, alreadyRecorded, pending,
-            st.closingBalance, lines.maxOfOrNull { it.date },
+            st.closingBalance, lines.maxOfOrNull { it.date }, claimed.toSet(),
         )
     }
 

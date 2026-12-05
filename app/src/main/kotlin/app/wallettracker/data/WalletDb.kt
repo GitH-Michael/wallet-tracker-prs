@@ -165,7 +165,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
 
     /** Gives every entry of [store] that has no city yet this city (or "online"). Returns how many changed. */
     fun setStoreCity(store: String, city: String, country: String, online: Boolean): Int = inTransaction { db ->
-        val cv = ContentValues().apply { put("city", if (online) "" else city.trim()); put("country", if (online) "" else country); put("online", if (online) 1 else 0) }
+        val cv = ContentValues().apply { put("city", city.trim()); put("country", country); put("online", if (online) 1 else 0) }
         db.update("transactions", cv, "place = ? COLLATE NOCASE AND city = '' AND online = 0", arrayOf(store.trim()))
     }
 
@@ -782,7 +782,8 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
         put("import_ref", t.importRef)
         put("place", t.place.trim())
         put("linked_to", t.linkedTo); put("link_kind", t.link?.name); put("via_id", t.viaId); put("debt_id", t.debtId)
-        put("city", if (t.online) "" else t.city.trim()); put("country", if (t.online) "" else t.country); put("online", if (t.online) 1 else 0)
+        // Online is how it was bought: the city and country stay (a phone plan's country, a cinema's city).
+        put("city", t.city.trim()); put("country", t.country); put("online", if (t.online) 1 else 0)
         put("trip_id", t.tripId)
     }
 

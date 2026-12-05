@@ -23,7 +23,8 @@ object Suggest {
      */
     fun places(data: AppData, typed: String, categoryId: Long?, subcategoryId: Long?, limit: Int = 4, minChars: Int = 3): List<String> {
         val q = plain(typed)
-        if (q.length < minChars) return emptyList()
+        // Counted as typed, spaces included ("Mc " is 3), but never on spaces alone.
+        if (typed.trimStart().length < minChars || q.isEmpty()) return emptyList()
         class Acc(val name: String, var score: Double)
         val acc = LinkedHashMap<String, Acc>()
         data.transactions.asSequence().filter { it.place.isNotBlank() }.take(3000).forEachIndexed { index, t ->

@@ -147,9 +147,10 @@ class MainActivity : ComponentActivity() {
             WalletTheme(styleOf(shownTheme), shownPrivacy) {
                 val rowLayout = vm.rowTitle.collectAsState().value to vm.rowSubtitle.collectAsState().value
                 val categorySort = vm.categorySort.collectAsState().value to vm::setCategorySort
+                val showMain = vm.showMainEquivalent.collectAsState().value
                 CompositionLocalProvider(
                     LocalScreenGrab provides grab, LocalPrivacyToggle provides vm::togglePrivacy, app.wallettracker.ui.LocalRowLayout provides rowLayout,
-                    app.wallettracker.ui.LocalCategorySort provides categorySort,
+                    app.wallettracker.ui.LocalCategorySort provides categorySort, app.wallettracker.ui.LocalShowMain provides showMain,
                 ) {
                     Box(Modifier.fillMaxSize()) {
                         Surface(
@@ -160,8 +161,11 @@ class MainActivity : ComponentActivity() {
                             },
                         ) {
                             Box {
-                                Crossfade(onboarded, label = "root") { done ->
-                                    if (done) AppNav(vm) else OnboardingScreen(vm)
+                                // The app's own number pad docks under the screens when an amount is typed.
+                                app.wallettracker.ui.KeypadHost {
+                                    Crossfade(onboarded, label = "root") { done ->
+                                        if (done) AppNav(vm) else OnboardingScreen(vm)
+                                    }
                                 }
                                 // "Everything is in order" with the big tick, after setup or a backup restore.
                                 // (Under the lock and the privacy cover; the last value is kept while it fades out.)

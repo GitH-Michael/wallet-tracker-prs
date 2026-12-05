@@ -113,7 +113,7 @@ class TripsPlacesTest {
         assertEquals(WalletDb.pinKey("Sao Paulo", "BR"), list[0].key)
         assertEquals(3_000L, list[0].amount)
         assertEquals(2, list[0].entries)
-        assertEquals(Calc.CitySpend("online", "", "", 500, 1), list[1])
+        assertEquals(Calc.CitySpend("online", "", "", 500, 1, mapOf("EUR" to 500L)), list[1])
         val f = TxFilter(cities = setOf(WalletDb.pinKey("SÃO PAULO", "BR")))
         assertEquals(listOf(1L, 2L, 5L), d.transactions.filter { f.matches(it, name, { "" }) }.map { it.id })
     }

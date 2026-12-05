@@ -300,11 +300,14 @@ fun TransactionsScreen(vm: AppViewModel, onAdd: () -> Unit, onOpenTx: (Long) -> 
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         if (net != 0L) {
-                            Text(
-                                formatMoney(net, currency, LocalPrivacy.current, if (net > 0) Sign.PLUS else Sign.NONE),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            // The day as paid: "−R$ 120,00  ≈ −€ 20,00"; mixed currencies: the main total, then each one.
+                            val byCur = app.wallettracker.ui.perCurrency(list, { data.currencyOf(it) }) { Calc.income(it) - Calc.spending(it) }
+                            val (big, small) = app.wallettracker.ui.inlineTotal(byCur, data, if (net > 0) Sign.PLUS else Sign.NONE)
+                            if (small.isNotEmpty()) Text(
+                                small, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(end = 8.dp).weight(1f, fill = false),
                             )
+                            Text(big, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -405,7 +408,7 @@ private fun ActiveFilterChips(data: AppData, filter: TxFilter, onChange: (TxFilt
         filter.places.forEach { p -> RemovableChip(p) { onChange(filter.copy(places = filter.places - p)) } }
         val onlineLabel = stringResource(R.string.place_online)
         filter.cities.forEach { k ->
-            val label = if (k == "online") onlineLabel else data.transactions.firstOrNull { !it.online && it.city.isNotBlank() && app.wallettracker.data.WalletDb.pinKey(it.city, it.country) == k }
+            val label = if (k == "online") onlineLabel else data.transactions.firstOrNull { it.city.isNotBlank() && app.wallettracker.data.WalletDb.pinKey(it.city, it.country) == k }
                 ?.let { app.wallettracker.data.Geo.flag(it.country) + " " + it.city.trim() } ?: k.substringBefore('|')
             RemovableChip(label) { onChange(filter.copy(cities = filter.cities - k)) }
         }

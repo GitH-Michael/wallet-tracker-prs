@@ -95,7 +95,13 @@ fun ChartsScreen(vm: AppViewModel, onOpenFiltered: () -> Unit, onSummary: () -> 
     var openCategory by remember { mutableStateOf<Long?>(null) }
     val total = byCategory.sumOf { it.second }
     val series = remember(data, period) { Calc.spendingSeries(data, period) }
-    val inOut = remember(data, period) { Calc.inOut(data, data.transactions.filter { period.contains(it.date) }) }
+    val inPeriod = remember(data, period) { data.transactions.filter { period.contains(it.date) } }
+    val inOut = remember(data, period) { Calc.inOut(data, inPeriod) }
+    // As paid, per currency (the user's design: the purchase currency first, the main one small below).
+    val asPaid = remember(data, period) { Calc.spendingByCategoryAsPaid(data, inPeriod) }
+    val incomeCur = remember(data, period) { app.wallettracker.ui.perCurrency(inPeriod, { data.currencyOf(it) }) { Calc.income(it) }.filterValues { it != 0L } }
+    val spentCur = remember(data, period) { app.wallettracker.ui.perCurrency(inPeriod, { data.currencyOf(it) }) { Calc.spending(it) }.filterValues { it != 0L } }
+    val netCur = remember(incomeCur, spentCur) { (incomeCur.keys + spentCur.keys).associateWith { (incomeCur[it] ?: 0L) - (spentCur[it] ?: 0L) }.filterValues { it != 0L } }
     val extra = LocalExtraColors.current
 
     fun colorOf(id: Long): Color = when (id) {
@@ -166,10 +172,10 @@ fun ChartsScreen(vm: AppViewModel, onOpenFiltered: () -> Unit, onSummary: () -> 
             item {
                 SectionCard(Modifier.tourTarget("charts_totals")) {
                     Row(Modifier.fillMaxWidth()) {
-                        LabeledValue(stringResource(R.string.income), inOut.income, currency, extra.income, Modifier.weight(1f))
-                        LabeledValue(stringResource(R.string.spent), inOut.spending, currency, extra.expense, Modifier.weight(1f))
-                        LabeledValue(
-                            stringResource(R.string.net), inOut.net, currency,
+                        app.wallettracker.ui.LabeledTotal(stringResource(R.string.income), incomeCur, data, extra.income, Modifier.weight(1f))
+                        app.wallettracker.ui.LabeledTotal(stringResource(R.string.spent), spentCur, data, extra.expense, Modifier.weight(1f))
+                        app.wallettracker.ui.LabeledTotal(
+                            stringResource(R.string.net), netCur, data,
                             if (inOut.net >= 0) extra.income else extra.expense, Modifier.weight(1f),
                             sign = if (inOut.net > 0) Sign.PLUS else Sign.NONE,
                         )
@@ -232,7 +238,7 @@ fun ChartsScreen(vm: AppViewModel, onOpenFiltered: () -> Unit, onSummary: () -> 
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Spacer(Modifier.width(12.dp))
-                                MoneyText(v, currency, fontWeight = FontWeight.Medium)
+                                app.wallettracker.ui.MixedTotal(asPaid[id] ?: mapOf(currency to v), data, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                                 if (hasSubs) {
                                     Icon(
                                         if (openCategory == id) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null,

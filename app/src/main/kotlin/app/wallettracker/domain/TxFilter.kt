@@ -82,7 +82,7 @@ data class TxFilter(
         if (to != null && t.date > to) return false
         if (places.isNotEmpty() && places.none { it.equals(t.place.trim(), ignoreCase = true) }) return false
         if (cities.isNotEmpty()) {
-            val key = if (t.online) "online" else if (t.city.isBlank()) "" else app.wallettracker.data.WalletDb.pinKey(t.city, t.country)
+            val key = if (t.city.isNotBlank()) app.wallettracker.data.WalletDb.pinKey(t.city, t.country) else if (t.online) "online" else ""
             if (key !in cities) return false
         }
         if (hideTrips && t.tripId != null) return false

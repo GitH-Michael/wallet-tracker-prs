@@ -2,6 +2,7 @@
 
 package app.wallettracker.ui.screens
 
+import androidx.compose.animation.togetherWith
 import app.wallettracker.ui.theme.BudgetColors
 import app.wallettracker.ui.theme.WShape
 import androidx.compose.animation.animateContentSize
@@ -112,8 +113,11 @@ import app.wallettracker.ui.Dates
 import app.wallettracker.ui.DonutChart
 import app.wallettracker.ui.EmptyState
 import app.wallettracker.ui.IconBadge
+import app.wallettracker.ui.LabeledTotal
 import app.wallettracker.ui.LabeledValue
+import app.wallettracker.ui.LocalShowMain
 import app.wallettracker.ui.MoneyText
+import app.wallettracker.ui.PaidAmount
 import app.wallettracker.ui.SectionCard
 import app.wallettracker.ui.SectionTitle
 import app.wallettracker.ui.Sign
@@ -235,7 +239,12 @@ class HomeModel(val data: AppData) {
     val balances: Map<Long, Long> = Calc.balances(data)
     val totals: Map<String, Long> = Calc.totals(data, balances)
     val totalMain: Long = Calc.totalInMain(data, balances)
-    val thisMonth: Calc.InOut = Period(PeriodType.MONTH).let { p -> Calc.inOut(data, data.transactions.filter { p.contains(it.date) }) }
+    private val monthTxns = Period(PeriodType.MONTH).let { p -> data.transactions.filter { p.contains(it.date) } }
+    val thisMonth: Calc.InOut = Calc.inOut(data, monthTxns)
+    /** This month as paid, per currency: income, spending and net. */
+    val monthIncome: Map<String, Long> = app.wallettracker.ui.perCurrency(monthTxns, { data.currencyOf(it) }) { Calc.income(it) }.filterValues { it != 0L }
+    val monthSpent: Map<String, Long> = app.wallettracker.ui.perCurrency(monthTxns, { data.currencyOf(it) }) { Calc.spending(it) }.filterValues { it != 0L }
+    val monthNet: Map<String, Long> = (monthIncome.keys + monthSpent.keys).associateWith { (monthIncome[it] ?: 0L) - (monthSpent[it] ?: 0L) }.filterValues { it != 0L }
     val monthTop: List<Pair<Long, Long>> = Calc.spendingByCategory(data, Period(PeriodType.MONTH)).take(3)
     val budgets: List<Calc.BudgetUse> = Calc.budgetUse(data)
 
@@ -280,11 +289,22 @@ fun HomePanel(section: HomeSection, size: Int, model: HomeModel, privacy: Boolea
                     // Green when positive, red when negative, in every theme (not the theme's accent).
                     val balanceColor = if (model.totalMain >= 0) LocalExtraColors.current.income else LocalExtraColors.current.expense
                     if (multi) Text("≈ ", style = MaterialTheme.typography.headlineMedium, color = balanceColor)
-                    MoneyText(
-                        model.totalMain, currency,
-                        style = MaterialTheme.typography.displaySmall.copy(fontSize = listOf(28.sp, 38.sp, 48.sp)[size]),
-                        color = balanceColor, fontWeight = FontWeight.Bold,
-                    )
+                    // A new total rolls in (up when it grew, down when it shrank).
+                    androidx.compose.animation.AnimatedContent(
+                        targetState = model.totalMain,
+                        transitionSpec = {
+                            val up = targetState > initialState
+                            (androidx.compose.animation.slideInVertically(tween(320)) { h -> if (up) h / 2 else -h / 2 } + androidx.compose.animation.fadeIn(tween(320))) togetherWith
+                                (androidx.compose.animation.slideOutVertically(tween(260)) { h -> if (up) -h / 2 else h / 2 } + androidx.compose.animation.fadeOut(tween(200)))
+                        },
+                        label = "total",
+                    ) { total ->
+                        MoneyText(
+                            total, currency,
+                            style = MaterialTheme.typography.displaySmall.copy(fontSize = listOf(28.sp, 38.sp, 48.sp)[size]),
+                            color = balanceColor, fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
                 if (multi && size > 0) {
                     Spacer(Modifier.height(8.dp))
@@ -294,7 +314,7 @@ fun HomePanel(section: HomeSection, size: Int, model: HomeModel, privacy: Boolea
                             Text(Currencies.flag(cur), fontSize = 16.sp)
                             Spacer(Modifier.width(8.dp))
                             MoneyText(v, cur, Modifier.weight(1f), style = if (size == 2) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge)
-                            if (cur != currency) {
+                            if (cur != currency && LocalShowMain.current) {
                                 Text(
                                     "≈ " + formatMoney(data.fx.toMain(v, cur), currency, LocalPrivacy.current),
                                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -330,9 +350,10 @@ fun HomePanel(section: HomeSection, size: Int, model: HomeModel, privacy: Boolea
                     if (size > 0) {
                         Spacer(Modifier.height(12.dp))
                         Row(Modifier.fillMaxWidth()) {
-                            LabeledValue(stringResource(R.string.income), m.income, currency, extra.income, Modifier.weight(1f))
-                            LabeledValue(stringResource(R.string.spent), m.spending, currency, extra.expense, Modifier.weight(1f))
-                            LabeledValue(stringResource(R.string.net), m.net, currency, if (m.net >= 0) extra.income else extra.expense, Modifier.weight(1f), sign = if (m.net > 0) Sign.PLUS else Sign.NONE)
+                            // As paid: one currency big (the main one small below); mixed: the main total, each currency below.
+                            LabeledTotal(stringResource(R.string.income), model.monthIncome, data, extra.income, Modifier.weight(1f))
+                            LabeledTotal(stringResource(R.string.spent), model.monthSpent, data, extra.expense, Modifier.weight(1f))
+                            LabeledTotal(stringResource(R.string.net), model.monthNet, data, if (m.net >= 0) extra.income else extra.expense, Modifier.weight(1f), sign = if (m.net > 0) Sign.PLUS else Sign.NONE)
                         }
                     }
                     // Large: where most of the money went this month.
@@ -439,7 +460,7 @@ private fun AccountsCard(data: AppData, balances: Map<Long, Long>, privacy: Bool
                         Spacer(Modifier.width(8.dp))
                         Column(horizontalAlignment = Alignment.End) {
                             MoneyText(balances[a.id] ?: 0L, a.currency, fontWeight = FontWeight.Medium)
-                            if (a.currency != data.mainCurrency && size > 0) {
+                            if (a.currency != data.mainCurrency && size > 0 && LocalShowMain.current) {
                                 Text(
                                     "≈ " + formatMoney(data.fx.toMain(balances[a.id] ?: 0L, a.currency), data.mainCurrency, LocalPrivacy.current),
                                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -524,10 +545,11 @@ private fun UpcomingCard(data: AppData, list: List<app.wallettracker.data.Recurr
                     Text(r.note.ifBlank { cat?.displayName(ctx) ?: stringResource(R.string.kind_transfer) }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(Dates.dayHeader(ctx, r.nextDate), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                MoneyText(
-                    r.amount, data.accountById[r.accountId]?.currency ?: data.mainCurrency,
+                PaidAmount(
+                    r.amount, data.accountById[r.accountId]?.currency ?: data.mainCurrency, data,
                     color = if (r.kind == TxKind.INCOME) extra.income else if (r.kind == TxKind.EXPENSE) extra.expense else MaterialTheme.colorScheme.onSurface,
                     sign = if (r.kind == TxKind.INCOME) Sign.PLUS else if (r.kind == TxKind.EXPENSE) Sign.MINUS else Sign.NONE,
+                    style = MaterialTheme.typography.bodyLarge, fontWeight = null,
                 )
             }
         }

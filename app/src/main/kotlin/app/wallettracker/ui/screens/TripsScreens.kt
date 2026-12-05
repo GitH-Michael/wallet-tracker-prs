@@ -2,6 +2,8 @@
 
 package app.wallettracker.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
@@ -127,6 +129,76 @@ private fun LimitBar(spent: Long, limit: Long) {
     )
 }
 
+// ---------------------------------------------------------------- choosing the trip of an entry
+
+/**
+ * "Add to a trip": the trips as cards (city, dates, going on / coming / past), the one covering the entry's
+ * day first and marked; the chosen one ticked; "No trip" to take it out.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun TripPickerSheet(data: AppData, selected: Long?, day: Long, onDismiss: () -> Unit, onPick: (Long?) -> Unit) {
+    val state = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val today = LocalDate.now().toEpochDay()
+    val ordered = remember(data.trips, day) {
+        data.trips.sortedWith(compareByDescending<Trip> { it.covers(day) }.thenByDescending { it.covers(today) }.thenBy { if (it.endDate >= today) it.startDate else Long.MAX_VALUE }.thenByDescending { it.endDate })
+    }
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
+        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                Text(stringResource(R.string.trip_add_to), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 4.dp))
+                Text(stringResource(R.string.trip_pick_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            items(ordered, key = { it.id }) { t ->
+                val chosen = t.id == selected
+                val status = when {
+                    t.covers(today) -> stringResource(R.string.trips_now)
+                    t.startDate > today -> androidx.compose.ui.res.pluralStringResource(R.plurals.trip_in_days, (t.startDate - today).toInt(), (t.startDate - today).toInt())
+                    else -> stringResource(R.string.trip_status_past)
+                }
+                androidx.compose.material3.Surface(
+                    onClick = { onPick(t.id) },
+                    shape = WShape.card,
+                    color = if (chosen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = if (t.covers(day) && !chosen) androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)) else null,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconBadge(Icons.Rounded.Luggage, MaterialTheme.colorScheme.primary, size = 42.dp)
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(t.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                listOf(placeLabel(t.city, t.country, false), tripDates(t)).filter { it.isNotBlank() }.joinToString(" · "),
+                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                TripTag(status, t.covers(today))
+                                if (t.covers(day) && day != today) TripTag(stringResource(R.string.trip_covers_day), true)
+                            }
+                        }
+                        if (chosen) Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
+                    }
+                }
+            }
+            if (selected != null) item {
+                androidx.compose.material3.OutlinedButton(onClick = { onPick(null) }, modifier = Modifier.fillMaxWidth().height(50.dp), shape = WShape.button) {
+                    Icon(Icons.Rounded.Close, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.trip_none))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TripTag(text: String, strong: Boolean) {
+    val c = if (strong) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Text(
+        text, style = MaterialTheme.typography.labelMedium, color = c, fontWeight = FontWeight.Medium,
+        modifier = Modifier.clip(RoundedCornerShape(50)).background(c.copy(alpha = 0.12f)).padding(horizontal = 9.dp, vertical = 3.dp),
+    )
+}
 // ---------------------------------------------------------------- the tab: all trips
 
 @Composable
@@ -161,7 +233,7 @@ fun TripsScreen(vm: AppViewModel, onNew: () -> Unit, onOpen: (Long) -> Unit) {
                 if (list.isEmpty()) return@forEach
                 item(key = "h$title") { Text(stringResource(title), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp)) }
                 items(list, key = { it.id }) { t ->
-                    val mod = if (first) Modifier.tourTarget("trips_list") else Modifier
+                    val mod = (if (first) Modifier.tourTarget("trips_list") else Modifier).animateItem()
                     first = false
                     TripCard(data, t, mod) { onOpen(t.id) }
                 }
@@ -185,7 +257,7 @@ private fun TripCard(data: AppData, t: Trip, modifier: Modifier = Modifier, onCl
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
-            MoneyText(use.spent, t.currency, fontWeight = FontWeight.SemiBold)
+            app.wallettracker.ui.PaidAmount(use.spent, t.currency, data)
         }
         if (t.budget > 0) {
             Spacer(Modifier.height(10.dp))
@@ -235,7 +307,7 @@ fun TripScreen(vm: AppViewModel, id: Long, onBack: () -> Unit, onEdit: () -> Uni
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(8.dp))
                     Text(stringResource(R.string.trip_spent), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    MoneyText(use.spent, trip.currency, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+                    app.wallettracker.ui.PaidAmount(use.spent, trip.currency, data, style = MaterialTheme.typography.headlineMedium, align = Alignment.Start)
                     if (trip.budget > 0) {
                         Spacer(Modifier.height(8.dp))
                         LimitBar(use.spent, trip.budget)
@@ -383,7 +455,7 @@ fun TripEditScreen(vm: AppViewModel, id: Long, onClose: () -> Unit, onSaved: (Lo
                     currencies.forEach { c -> FilterChip(selected = currency == c, onClick = { currency = c }, label = { Text(c) }) }
                 }
             }
-            OutlinedTextField(
+            app.wallettracker.ui.MoneyField(
                 value = budgetText, onValueChange = { if (Money.isValidInput(it)) budgetText = it },
                 label = { Text(stringResource(R.string.trip_budget)) }, suffix = { Text(Money.symbol(currency)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true,
@@ -397,7 +469,7 @@ fun TripEditScreen(vm: AppViewModel, id: Long, onClose: () -> Unit, onSaved: (Lo
                     IconBadge(CategoryIcons.get(cat.icon), Color(cat.color), size = 32.dp)
                     Spacer(Modifier.width(10.dp))
                     Text(cat.displayName(ctx), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    OutlinedTextField(
+                    app.wallettracker.ui.MoneyField(
                         value = limits[cid] ?: "", onValueChange = { if (Money.isValidInput(it)) limits[cid] = it },
                         suffix = { Text(Money.symbol(currency)) }, placeholder = { Text("0") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true,

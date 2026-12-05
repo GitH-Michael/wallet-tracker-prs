@@ -1,5 +1,9 @@
 package app.wallettracker.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -81,7 +85,8 @@ private object Routes {
     const val BUDGET = "budget"
     const val SECURITY = "security"
     const val SUMMARY = "summary"
-    const val IMPORT = "import"
+    const val IMPORT = "import?check={check}"
+    fun import(check: Boolean = false) = "import?check=$check"
     const val INBOX = "inbox"
     const val ENTRY_SETTINGS = "entry_settings"
     const val GOALS = "goals"
@@ -104,6 +109,12 @@ private val tabs = listOf(
     Tab(Routes.CHARTS, R.string.tab_charts, Icons.Rounded.PieChart),
     Tab(Routes.TRIPS, R.string.tab_trips, Icons.Rounded.Luggage),
 )
+
+/** Both are tabs of the bottom bar (no slide between them). */
+private fun isTabSwitch(from: String?, to: String?): Boolean {
+    val tabs = setOf(Routes.HOME, Routes.ENTRIES, Routes.CHARTS, Routes.TRIPS, Routes.SETTINGS)
+    return from in tabs && to in tabs
+}
 
 private fun NavHostController.openTab(route: String) = navigate(route) {
     popUpTo(Routes.HOME) { saveState = true }
@@ -176,7 +187,8 @@ fun AppNav(vm: AppViewModel) {
             app.wallettracker.ui.screens.GuideAction.DEBTS -> nav.navigate(Routes.DEBTS)
             app.wallettracker.ui.screens.GuideAction.PEOPLE -> nav.navigate(Routes.PEOPLE)
             app.wallettracker.ui.screens.GuideAction.SUMMARY -> nav.navigate(Routes.SUMMARY)
-            app.wallettracker.ui.screens.GuideAction.IMPORT -> nav.navigate(Routes.IMPORT)
+            app.wallettracker.ui.screens.GuideAction.IMPORT -> nav.navigate(Routes.import())
+            app.wallettracker.ui.screens.GuideAction.CHECK_STATEMENT -> nav.navigate(Routes.import(check = true))
             app.wallettracker.ui.screens.GuideAction.INBOX -> nav.navigate(Routes.INBOX)
             app.wallettracker.ui.screens.GuideAction.HOME_EDITOR -> nav.navigate(Routes.HOME_SETTINGS)
             app.wallettracker.ui.screens.GuideAction.SECURITY -> nav.navigate(Routes.SECURITY)
@@ -207,8 +219,23 @@ fun AppNav(vm: AppViewModel) {
             navController = nav,
             startDestination = Routes.HOME,
             modifier = Modifier.padding(bottom = if (showBar) pad.calculateBottomPadding() else 0.dp),
-            enterTransition = { fadeIn(tween(220)) },
-            exitTransition = { fadeOut(tween(180)) },
+            // Between tabs: a soft fade. Into a page: it slides in from the right; back: it slides away.
+            enterTransition = {
+                if (isTabSwitch(initialState.destination.route, targetState.destination.route)) fadeIn(tween(220, delayMillis = 40)) + scaleIn(tween(260), initialScale = 0.98f)
+                else slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 3 } + fadeIn(tween(240))
+            },
+            exitTransition = {
+                if (isTabSwitch(initialState.destination.route, targetState.destination.route)) fadeOut(tween(120))
+                else slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { -it / 8 } + fadeOut(tween(220))
+            },
+            popEnterTransition = {
+                if (isTabSwitch(initialState.destination.route, targetState.destination.route)) fadeIn(tween(220, delayMillis = 40))
+                else slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { -it / 8 } + fadeIn(tween(240))
+            },
+            popExitTransition = {
+                if (isTabSwitch(initialState.destination.route, targetState.destination.route)) fadeOut(tween(120))
+                else slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 3 } + fadeOut(tween(200))
+            },
         ) {
             composable(Routes.HOME) {
                 HomeScreen(
@@ -252,11 +279,11 @@ fun AppNav(vm: AppViewModel) {
             composable(Routes.GOAL_EDIT, arguments = listOf(navArgument("id") { type = NavType.LongType; defaultValue = 0L })) { e ->
                 app.wallettracker.ui.screens.GoalEditScreen(vm, e.arguments?.getLong("id") ?: 0L, onClose = { nav.popBackStack() })
             }
-            composable(Routes.IMPORT) {
+            composable(Routes.IMPORT, arguments = listOf(navArgument("check") { type = NavType.BoolType; defaultValue = false })) { e ->
                 app.wallettracker.ui.screens.ImportScreen(vm, onBack = { nav.popBackStack() }, onOpenInbox = {
                     nav.popBackStack()
                     nav.navigate(Routes.INBOX)
-                })
+                }, check = e.arguments?.getBoolean("check") ?: false, onOpenTx = { detailsId = it })
             }
             composable(Routes.INBOX) { app.wallettracker.ui.screens.InboxScreen(vm, onBack = { nav.popBackStack() }) }
             composable(Routes.ENTRIES) {
@@ -322,7 +349,8 @@ fun AppNav(vm: AppViewModel) {
                         budget = { nav.navigate(Routes.BUDGET) },
                         security = { nav.navigate(Routes.SECURITY) },
                         summary = { nav.navigate(Routes.SUMMARY) },
-                        importStatement = { nav.navigate(Routes.IMPORT) },
+                        importStatement = { nav.navigate(Routes.import()) },
+                        checkStatement = { nav.navigate(Routes.import(check = true)) },
                         inbox = { nav.navigate(Routes.INBOX) },
                         entrySettings = { nav.navigate(Routes.ENTRY_SETTINGS) },
                         goals = { nav.navigate(Routes.GOALS) },

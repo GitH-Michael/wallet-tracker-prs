@@ -778,6 +778,8 @@
     <string name="extra_none">None</string>
     <string name="extra_fee">There\'s a fee</string>
     <string name="extra_refund">There\'s a refund</string>
+    <string name="extra_seg_fee">Fee</string>
+    <string name="extra_seg_refund">Refund</string>
     <string name="extra_fee_amount">Fee amount</string>
     <string name="extra_refund_amount">Refund amount</string>
     <string name="extra_fee_hint">Saved with the payment: category Fees, same account, date and platform.</string>
@@ -906,7 +908,7 @@
     <string name="guide_home_title">The Home</string>
     <string name="guide_home_body">The Home is the overview of your money.\n• Total balance: all your accounts added up, converted to your main currency.\n• This month: income, spending and the difference; tap it for the monthly summary.\n• Budget, goals, credits and debts, accounts, upcoming recurring entries and latest entries: tap a panel to open it.\n• At the top: the question mark (To handle), the eye (hides amounts) and the gear (Settings).\n• The + button adds an entry.\nYou can move, resize and hide the panels in Settings → Home → Home panels.</string>
     <string name="guide_add_entry_title">Add an expense or an income</string>
-    <string name="guide_add_entry_body">1. Tap + (on the Home or in Entries).\n2. At the top, choose Expense or Income.\n3. Type the amount.\n4. Choose the category and, if there is one, the sub-category. You can create a new one on the spot with «+».\n5. Choose the account.\n6. Change the date if it isn\'t today.\n7. Optionally: where (city and store), description, Through (PayPal and similar), trip, fee or refund.\n8. Tap Save.\nWhile you type the description, the app suggests the category and account used for similar entries: one tap fills them in.</string>
+    <string name="guide_add_entry_body">1. Tap + (on the Home or in Entries).\n2. At the top, choose Expense or Income.\n3. Type the amount with the app\'s number pad (one decimal separator; + and − add up on the fly, ✓ closes it).\n4. Choose the category and, if there is one, the sub-category. You can create a new one on the spot with «+».\n5. Choose the account.\n6. Change the date if it isn\'t today.\n7. Optionally: where (city and store), description, Through (PayPal and similar), trip, fee or refund.\n8. Tap Save.\nWhile you type the description, the app suggests the category and account used for similar entries: one tap fills them in.</string>
     <string name="guide_transfer_title">Move money between your accounts</string>
     <string name="guide_transfer_body">For a cash withdrawal, a card top-up or a currency exchange between two of your accounts:\n1. Tap + and choose Internal transfer.\n2. Type the amount that leaves.\n3. Choose the account it comes from and the one it goes to.\n4. If there\'s a fee, type it: it counts as spending.\n5. If the two accounts use different currencies, type how much arrived: the app works out the rate and can use it for the totals.\nA transfer is neither spending nor income: the month\'s totals don\'t change.</string>
     <string name="guide_edit_delete_title">Edit or delete an entry</string>
@@ -974,6 +976,50 @@
     <string name="place_country_title">Country</string>
     <string name="place_online">Online</string>
     <string name="place_online_hint">Bought on a website or app</string>
+    <string name="trip_pick_hint">The trip of that day is highlighted. Trips are created in the Trips tab.</string>
+    <string name="trip_status_past">Past</string>
+    <string name="trip_covers_day">That day</string>
+    <plurals name="trip_in_days">
+        <item quantity="one">Tomorrow</item>
+        <item quantity="other">In %1$d days</item>
+    </plurals>
+    <string name="check_title">Check against a statement</string>
+    <string name="check_hint">Find expenses you forgot to log and compare the balance with the bank</string>
+    <string name="check_intro">Open an account\'s statement (download it from your bank\'s website or app). The app compares it with your entries: it tells you what\'s missing, what\'s only in the app and whether the balance matches the bank\'s. Nothing is imported until you decide.</string>
+    <string name="check_account">Account to check</string>
+    <string name="check_all_good">Everything matches the bank</string>
+    <string name="check_nothing_missing">Nothing is missing</string>
+    <string name="check_not_matching">Something doesn\'t match</string>
+    <string name="check_found">%1$d of %2$d lines are already in the app</string>
+    <string name="check_bank_at">Bank on %1$s</string>
+    <string name="check_app_at">App on %1$s</string>
+    <string name="check_difference">Difference</string>
+    <string name="check_bank_missing">This file doesn\'t give the bank\'s balance. To compare it, type it here (it\'s on the statement).</string>
+    <string name="check_bank_type">Bank balance on %1$s</string>
+    <string name="check_explained">Adding these %1$d lines makes the balance match the bank\'s ✓</string>
+    <string name="check_still_off">Even with them a difference of %1$s is left: look at the entries that are only in the app.</string>
+    <string name="check_missing_title">Missing in the app (%1$d)</string>
+    <string name="check_missing_hint">On the statement but not among your entries</string>
+    <string name="check_show_all">Show all (%1$d)</string>
+    <string name="check_only_app_title">Only in the app (%1$d)</string>
+    <string name="check_only_app_hint">Entries of these days that the bank doesn\'t show: maybe logged twice, on the wrong account, with another amount, or not at the bank yet. Tap to check.</string>
+    <string name="check_all_good_text">Every line of the statement is in the app and the balance is the same.</string>
+    <plurals name="check_lines">
+        <item quantity="one">%1$d line</item>
+        <item quantity="other">%1$d lines</item>
+    </plurals>
+    <plurals name="check_add_missing">
+        <item quantity="one">Add the missing line</item>
+        <item quantity="other">Add the %1$d missing lines</item>
+    </plurals>
+    <string name="guide_check_title">Find forgotten expenses (check against a statement)</string>
+    <string name="guide_check_body">1. Download the statement from your bank\'s website or app.\n2. Settings → Import → \"Check against a statement\" and choose the file.\n3. Pick the account: the app puts the bank\'s balance next to its own and shows the lines that are missing.\n4. \"Add the missing lines\" takes them to the usual review (categories), then saves them.\n5. Entries \"only in the app\" are worth a look: maybe doubled or on the wrong account.</string>
+    <string name="keypad_delete">Delete (hold: everything)</string>
+    <string name="keypad_done">Done</string>
+    <string name="show_main_equivalent">Show the %1$s equivalent</string>
+    <string name="show_main_equivalent_hint">Amounts show in the currency you paid in (e.g. US$ 50.00); below, small, what they make in %1$s. Nothing when you already paid in %1$s.</string>
+    <string name="place_bought_online">Bought online</string>
+    <string name="place_bought_online_hint">On a website or app, also for a real place (e.g. a cinema ticket)</string>
     <string name="place_store">Store</string>
     <string name="place_store_hint">Shop, bar, restaurant or website</string>
     <!-- 2.1: one payment divided into categories -->
@@ -1073,7 +1119,7 @@
     <string name="tour_trips_add_title">New trip</string>
     <string name="tour_trips_add_text">Name, days, city and limits. Entries made during those days go into the trip by themselves; you can always change it in the entry.</string>
     <string name="guide_place_title">Where: city, country and store</string>
-    <string name="guide_place_body">When you add an entry, «Where» has three parts:\n1. City: start typing and pick it from the suggestions (your own cities first, then the world\'s). Bought on a website or app? Choose «Online».\n2. The small box next to it is the country: the app remembers the last one you chose.\n3. Store: the shop, bar or website. Once a store has its city, choosing it again fills in the city by itself.\n• A city that isn\'t in the list is saved as you typed it; on the map the app asks you once where it is.\n• Everything is inside the app: no internet is used to look places up.</string>
+    <string name="guide_place_body">When you add an entry, «Where» has three parts:\n1. City: start typing and pick it from the suggestions (your own cities first, then the world\'s): tapping one closes the list.\n2. The small box next to it is the country: the app remembers the last one you chose.\n3. Store: the shop, bar or website. From the second time, after 3 letters the app suggests the stores used before; picking one also fills in its city.\n4. «Bought online»: for what you buy on a website or app. City and country stay: a phone top-up bought online keeps its country, a cinema ticket bought on its site keeps the cinema\'s city.\n• A city that isn\'t in the list is saved as you typed it; on the map the app asks you once where it is.\n• Everything is inside the app: no internet is used to look places up.</string>
     <string name="guide_split_bill_title">One payment, several categories</string>
     <string name="guide_split_bill_body">A single payment with different things in it (e.g. at a club: ticket, drinks and food)?\n1. Add the entry with the whole amount and choose the main category.\n2. Turn on «Divide into categories».\n3. Add a part for each other category, with its amount.\n4. The main category gets what\'s left, so the parts always make the total.\n• It stays one entry, as on the bank\'s list; charts and budgets count each part in its own category.</string>
     <string name="guide_trips_title">Trips</string>

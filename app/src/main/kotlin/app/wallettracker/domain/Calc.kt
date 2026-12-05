@@ -123,6 +123,22 @@ object Calc {
         return m.entries.filter { it.value > 0 }.sortedByDescending { it.value }.map { it.key to it.value }
     }
 
+    /** Same as [spendingByCategory], as paid: category → currency → amount. */
+    fun spendingByCategoryAsPaid(data: AppData, txns: List<Txn>): Map<Long, Map<String, Long>> {
+        val m = HashMap<Long, LinkedHashMap<String, Long>>()
+        fun add(id: Long, cur: String, v: Long) { val c = m.getOrPut(id) { LinkedHashMap() }; c[cur] = (c[cur] ?: 0L) + v }
+        for (t in txns) {
+            val cur = data.currencyOf(t)
+            when (t.kind) {
+                TxKind.EXPENSE -> if (t.link == app.wallettracker.data.LinkKind.FEE) add(FEES_ID, cur, spending(t))
+                    else shares(t).forEach { s -> add(s.categoryId?.takeIf { data.categoryById.containsKey(it) } ?: UNCATEGORIZED_ID, cur, s.amount) }
+                TxKind.TRANSFER -> if (t.fee > 0) add(FEES_ID, cur, t.fee)
+                TxKind.INCOME -> Unit
+            }
+        }
+        return m
+    }
+
     /** Spending per category in the period (main currency), biggest first. Fees appear as FEES_ID. */
     fun spendingByCategory(data: AppData, period: Period): List<Pair<Long, Long>> =
         spendingByCategory(data, data.transactions.filter { period.contains(it.date) })
@@ -154,26 +170,37 @@ object Calc {
 
     // ------------------------------------------------------------------ places
 
-    /** Spending in one city (or online), main currency. [key] = [app.wallettracker.data.WalletDb.pinKey], or "online". */
-    data class CitySpend(val key: String, val city: String, val country: String, val amount: Long, val entries: Int)
+    /**
+     * Spending in one city (or online without a city): [amount] in the main currency, [byCurrency] as paid
+     * (currency → amount). [key] = [app.wallettracker.data.WalletDb.pinKey], or "online".
+     */
+    data class CitySpend(
+        val key: String, val city: String, val country: String, val amount: Long, val entries: Int,
+        val byCurrency: Map<String, Long> = emptyMap(),
+    )
 
-    /** Spending per city in [txns] (biggest first), plus what was bought online (key "online"). */
+    /**
+     * Spending per city in [txns] (biggest first). An entry with a city counts there even if bought online
+     * (a cinema ticket bought on its site); bought online with no city goes under key "online".
+     */
     fun spendingByCity(data: AppData, txns: List<Txn>): List<CitySpend> {
-        class Acc(val city: String, val country: String) { var amount = 0L; var n = 0 }
+        class Acc(val city: String, val country: String) { var amount = 0L; var n = 0; val cur = LinkedHashMap<String, Long>() }
         val m = LinkedHashMap<String, Acc>() // newest first: the latest spelling of a city is kept
         for (t in txns) {
             val v = spendingMain(data, t)
             if (v <= 0) continue
             val key = when {
-                t.online -> "online"
                 t.city.isNotBlank() -> app.wallettracker.data.WalletDb.pinKey(t.city, t.country)
+                t.online -> "online"
                 else -> continue
             }
-            val a = m.getOrPut(key) { Acc(if (t.online) "" else t.city.trim(), t.country) }
+            val a = m.getOrPut(key) { Acc(t.city.trim(), if (key == "online") "" else t.country) }
             a.amount += v
             a.n++
+            val c = data.currencyOf(t)
+            a.cur[c] = (a.cur[c] ?: 0L) + spending(t)
         }
-        return m.map { (k, a) -> CitySpend(k, a.city, a.country, a.amount, a.n) }.sortedByDescending { it.amount }
+        return m.map { (k, a) -> CitySpend(k, a.city, a.country, a.amount, a.n, a.cur) }.sortedByDescending { it.amount }
     }
 
     /** Income and spending (main currency) for each given month. */

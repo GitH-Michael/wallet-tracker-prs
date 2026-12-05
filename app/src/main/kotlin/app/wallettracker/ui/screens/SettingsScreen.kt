@@ -88,6 +88,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.Balance
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.Slider
 import app.wallettracker.ui.TxRow
@@ -161,6 +162,7 @@ data class SettingsNav(
     val security: () -> Unit,
     val summary: () -> Unit,
     val importStatement: () -> Unit = {},
+    val checkStatement: () -> Unit = {},
     val inbox: () -> Unit = {},
     val entrySettings: () -> Unit = {},
     val goals: () -> Unit = {},
@@ -249,6 +251,7 @@ fun SettingsScreen(vm: AppViewModel, nav: SettingsNav) {
         SettingHit(stringResource(R.string.people_title), sData, "persone rubrica contatti amici people contacts friends address book", Icons.Rounded.Contacts, nav.people),
         SettingHit(sCurrencies, sData, "valute cambio tassi euro real dollaro currencies exchange rates", Icons.Rounded.CurrencyExchange, nav.currencies),
         SettingHit(stringResource(R.string.main_currency), "$sData › $sCurrencies", "valuta principale main currency", Icons.Rounded.CurrencyExchange, nav.currencies),
+        SettingHit(stringResource(R.string.show_main_equivalent, app.wallettracker.domain.Money.symbol(appData.mainCurrency)), "$sData › $sCurrencies", "equivalente valuta pagato piccolo sotto euro real converti equivalent converted small below", Icons.Rounded.CurrencyExchange, nav.currencies),
         SettingHit(stringResource(R.string.rates_auto), "$sData › $sCurrencies", "aggiorna tassi internet bce automatic update rates ecb", Icons.Rounded.CurrencyExchange, nav.currencies),
         SettingHit(stringResource(R.string.rates_tor), "$sData › $sCurrencies", "tor orbot privacy anonimo anonymous", Icons.Rounded.CurrencyExchange, nav.currencies),
         SettingHit(stringResource(R.string.via_manage), sData, "paypal wise satispay tramite piattaforme platforms through", Icons.Rounded.SyncAlt) { showPlatforms = true },
@@ -257,6 +260,7 @@ fun SettingsScreen(vm: AppViewModel, nav: SettingsNav) {
         SettingHit(stringResource(R.string.backup_import), sBackup, "ripristina carica file restore load import", Icons.Rounded.FileDownload, backup.import),
         SettingHit(stringResource(R.string.auto_backup), sBackup, "automatico cartella giornaliero settimanale automatic folder daily weekly", Icons.Rounded.Save) { goToGroup("backup") },
         SettingHit(stringResource(R.string.import_title), stringResource(R.string.import_group), "estratto conto banca file excel statement bank", Icons.Rounded.UploadFile, nav.importStatement),
+        SettingHit(stringResource(R.string.check_title), stringResource(R.string.import_group), "controlla saldo banca manca mancanti dimenticato spese estratto conto verifica reconcile check balance missing forgotten", Icons.Rounded.Balance, nav.checkStatement),
         SettingHit(stringResource(R.string.inbox_title), stringResource(R.string.import_group), "da gestire controllare doppioni inbox check duplicates", Icons.Rounded.Inbox, nav.inbox),
         SettingHit(stringResource(R.string.export_excel), stringResource(R.string.export_group), "excel foglio esporta spreadsheet export", Icons.Rounded.TableView) { exportExcel(null) },
         SettingHit(stringResource(R.string.monthly_summary), stringResource(R.string.export_group), "riepilogo mese resoconto summary month report", Icons.Rounded.CalendarMonth, nav.summary),
@@ -424,6 +428,7 @@ fun SettingsScreen(vm: AppViewModel, nav: SettingsNav) {
 
             Group(stringResource(R.string.import_group), Modifier.tourTarget("settings_import")) {
                 NavRow(Icons.Rounded.UploadFile, stringResource(R.string.import_title), stringResource(R.string.import_hint), nav.importStatement)
+                NavRow(Icons.Rounded.Balance, stringResource(R.string.check_title), stringResource(R.string.check_hint), nav.checkStatement)
                 NavRow(Icons.Rounded.Inbox, stringResource(R.string.inbox_title), stringResource(R.string.inbox_hint, appData.inboxOpen.size), nav.inbox)
             }
 

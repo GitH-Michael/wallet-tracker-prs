@@ -102,6 +102,11 @@ class Prefs(context: Context) {
     private val _rowSubtitle = MutableStateFlow(enumOr(sp.getString("row_subtitle", null), RowField.SUBCATEGORY))
     val rowSubtitle: StateFlow<RowField> = _rowSubtitle.asStateFlow()
 
+    // ----- amounts paid in another currency: show the main-currency equivalent small below (Settings → Currencies) -----
+    private val _showMain = MutableStateFlow(sp.getBoolean("show_main_equivalent", true))
+    val showMainEquivalent: StateFlow<Boolean> = _showMain.asStateFlow()
+    fun setShowMainEquivalent(on: Boolean) { sp.edit().putBoolean("show_main_equivalent", on).apply(); _showMain.value = on }
+
     fun setRowTitle(f: RowField) { sp.edit().putString("row_title", f.name).apply(); _rowTitle.value = f }
     fun setRowSubtitle(f: RowField) { sp.edit().putString("row_subtitle", f.name).apply(); _rowSubtitle.value = f }
 

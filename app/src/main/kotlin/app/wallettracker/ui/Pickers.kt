@@ -191,12 +191,13 @@ fun RateField(main: String, currency: String, text: String, isError: Boolean, on
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("${Currencies.flag(currency)}  1 ${Money.symbol(main)} =", style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.width(10.dp))
-        OutlinedTextField(
+        app.wallettracker.ui.MoneyField(
             value = text,
             onValueChange = { v -> if (v.matches(Regex("^\\d{0,7}([.,]\\d{0,6})?$"))) onChange(v) },
             singleLine = true,
             isError = isError,
             suffix = { Text(Money.symbol(currency)) },
+            decimals = 6,
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
             modifier = Modifier.weight(1f),
             shape = WShape.field,

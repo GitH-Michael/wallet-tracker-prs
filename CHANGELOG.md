@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.2.0
+
+- **Amounts in the currency you paid in**: everywhere (lists, Home, credits and debts, the map, Charts, trips) an amount shows in its own currency, with the main-currency equivalent small below. Totals that mix currencies show the main-currency total, with each currency below. The equivalent can be turned off in Settings → Currencies.
+- **Political world map**: countries in different colours, borders, states, regions and provinces, and city names that appear as you zoom in. Pins mark the cities where you spent; pins close together join into a numbered group that opens when tapped. Double tap to zoom. Still fully offline.
+- **Check against a bank statement**: open a statement and the app compares it with an account. It shows the bank's balance next to the app's, the lines missing in the app (added in one go) and entries the bank doesn't show.
+- **The app's own number pad** for amounts: only one decimal separator (the app language's), plus + and − for quick sums.
+- **"Bought online" is now a switch**: the city and country stay, e.g. a phone top-up bought online keeps its country, and a cinema ticket bought on its website keeps the cinema's city.
+- City suggestions: big cities are found even when the Country box is set to another country. Picking a suggestion closes the list.
+- Store suggestions appear from the 3rd character typed, under the field, and close when one is picked.
+- Choosing a trip for an entry now opens a sheet of trip cards (the trip of that day comes first).
+- Fee or refund: three buttons instead of a small menu.
+- Smoother screen transitions, cards that react when pressed, and an animated total on the Home.
+
 ## 2.1.0
 
 - **Trips**: a new "Trips" tab. A trip has a city, dates, a budget and limits for each category; its page shows what you spent (in total, per day and per category) and its own list of entries. Trip entries also appear in the main list with a ✈ mark, and a filter hides them.

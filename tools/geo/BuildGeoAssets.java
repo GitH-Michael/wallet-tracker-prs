@@ -8,13 +8,15 @@ import java.util.*;
 /**
  * Builds the app's offline place data (app/src/main/assets/geo/) from free sources:
  *   - GeoNames cities1000.txt + admin1CodesASCII.txt (https://www.geonames.org, CC BY 4.0)
- *   - Natural Earth ne_50m_admin_0_countries shapefile (https://www.naturalearthdata.com, public domain)
+ *   - Natural Earth 10m admin 0 countries and admin 1 states/provinces, with lakes (https://www.naturalearthdata.com, public domain)
  *
- * Run with JDK 21:  java tools/geo/BuildGeoAssets.java <GeoNames folder> <Natural Earth folder> app/src/main/assets/geo
+ * Run with JDK 21:  java tools/geo/BuildGeoAssets.java <GeoNames folder> <Natural Earth 10m folder> app/src/main/assets/geo
  *
  * cities.tsv: name, ascii name ("" = same), country, admin1 code, lat*100, lon*100, population/1000, other names ("|").
  * admin1.tsv: "CC.code" and its name.
- * world.bin:  big-endian; "WMAP", version 1, countries: ISO-2 code, rings of (lon*100, lat*100) shorts.
+ * world.bin:  big-endian; "WMAP", version 2, countries: ISO-2 code, map colour, label point, label zoom, low and high detail rings.
+ * states.bin: big-endian; "SMAP", version 1, states/provinces: ISO-2 code, name, region, label point, label zoom, box, rings.
+ * Rings: point count, first point (lon*100, lat*100 shorts), then steps of two bytes (or -128 and two shorts).
  */
 public class BuildGeoAssets {
     static final Set<String> SKIP = Set.of("PPLX", "PPLH", "PPLQ", "PPLW", "PPLCH");
@@ -24,7 +26,8 @@ public class BuildGeoAssets {
         Files.createDirectories(out);
         Set<String> admins = cities(geo.resolve("cities1000.txt"), out.resolve("cities.tsv"));
         admin1(geo.resolve("admin1CodesASCII.txt"), out.resolve("admin1.tsv"), admins);
-        world(ne.resolve("ne_50m_admin_0_countries.shp"), ne.resolve("ne_50m_admin_0_countries.dbf"), out.resolve("world.bin"));
+        world(find(ne, "ne_10m_admin_0_countries_lakes.shp"), find(ne, "ne_10m_admin_0_countries_lakes.dbf"), out.resolve("world.bin"));
+        states(find(ne, "ne_10m_admin_1_states_provinces_lakes.shp"), find(ne, "ne_10m_admin_1_states_provinces_lakes.dbf"), out.resolve("states.bin"));
     }
 
     static String norm(String s) {
@@ -122,88 +125,207 @@ public class BuildGeoAssets {
         return rows;
     }
 
-    static void world(Path shp, Path dbfPath, Path out) throws IOException {
-        List<Map<String, String>> rows = dbf(dbfPath);
+    /** One polygon record of a shapefile: its rings (lon, lat in degrees). */
+    record Shape(List<double[]> xs, List<double[]> ys) {}
+
+    /** Every record of a polygon shapefile, in the same order as its .dbf rows (null for non-polygons). */
+    static List<Shape> polygons(Path shp) throws IOException {
         ByteBuffer b = ByteBuffer.wrap(Files.readAllBytes(shp));
-        int pos = 100, rec = 0, points = 0, kept = 0;
-        ByteArrayOutputStream body = new ByteArrayOutputStream();
-        DataOutputStream o = new DataOutputStream(body);
-        int countries = 0;
+        List<Shape> out = new ArrayList<>();
+        int pos = 100;
         while (pos < b.limit()) {
             b.order(ByteOrder.BIG_ENDIAN);
             int contentLen = b.getInt(pos + 4) * 2;
             int c = pos + 8;
             b.order(ByteOrder.LITTLE_ENDIAN);
             int type = b.getInt(c);
-            Map<String, String> row = rows.get(rec++);
             pos = c + contentLen;
-            if (type != 5) continue;
-            String cc = row.getOrDefault("ISO_A2_EH", "-99");
-            if (cc.length() != 2) cc = row.getOrDefault("ISO_A2", "-99");
-            if (cc.length() != 2) cc = "--";
-            if (cc.equals("AQ")) continue;
+            if (type != 5) { out.add(null); continue; }
             int numParts = b.getInt(c + 36), numPoints = b.getInt(c + 40);
             int[] parts = new int[numParts + 1];
             for (int i = 0; i < numParts; i++) parts[i] = b.getInt(c + 44 + 4 * i);
             parts[numParts] = numPoints;
             int ptBase = c + 44 + 4 * numParts;
-            List<short[]> rings = new ArrayList<>();
+            List<double[]> xs = new ArrayList<>(), ys = new ArrayList<>();
             for (int pi = 0; pi < numParts; pi++) {
                 int s = parts[pi], e = parts[pi + 1];
-                double[] xs = new double[e - s], ys = new double[e - s];
+                double[] x = new double[e - s], y = new double[e - s];
                 for (int k = s; k < e; k++) {
-                    xs[k - s] = b.getDouble(ptBase + 16 * k);
-                    ys[k - s] = b.getDouble(ptBase + 16 * k + 8);
+                    x[k - s] = b.getDouble(ptBase + 16 * k);
+                    y[k - s] = b.getDouble(ptBase + 16 * k + 8);
                 }
-                points += xs.length;
-                boolean[] keep = new boolean[xs.length];
-                keep[0] = true; keep[xs.length - 1] = true;
-                simplify(xs, ys, 0, xs.length - 1, 0.03, keep);
-                List<Short> r = new ArrayList<>();
-                short lx = Short.MIN_VALUE, ly = Short.MIN_VALUE;
-                for (int k = 0; k < xs.length; k++) {
-                    if (!keep[k]) continue;
-                    short x = (short) Math.round(xs[k] * 100), y = (short) Math.round(ys[k] * 100);
-                    if (x == lx && y == ly) continue;
-                    r.add(x); r.add(y); lx = x; ly = y;
-                }
-                if (r.size() < 8) continue;
-                short[] arr = new short[r.size()];
-                for (int k = 0; k < arr.length; k++) arr[k] = r.get(k);
-                rings.add(arr);
-                kept += arr.length / 2;
+                xs.add(x); ys.add(y);
             }
-            if (rings.isEmpty()) continue;
+            out.add(new Shape(xs, ys));
+        }
+        return out;
+    }
+
+    static int points = 0, kept = 0;
+
+    /**
+     * Writes rings simplified to [tol] degrees, in hundredths of a degree: point count (int), the first point
+     * (two shorts), then each next point as a step of two bytes, or -128 and two shorts when the step is big.
+     * Rings smaller than [minSize] degrees are left out (tiny islands at low detail).
+     */
+    static void writeRings(DataOutputStream o, Shape s, double tol, double minSize) throws IOException {
+        List<short[]> rings = new ArrayList<>();
+        for (int ri = 0; ri < s.xs().size(); ri++) {
+            double[] xs = s.xs().get(ri), ys = s.ys().get(ri);
+            if (xs.length < 4) continue;
+            double minX = 999, maxX = -999, minY = 999, maxY = -999;
+            for (int k = 0; k < xs.length; k++) { minX = Math.min(minX, xs[k]); maxX = Math.max(maxX, xs[k]); minY = Math.min(minY, ys[k]); maxY = Math.max(maxY, ys[k]); }
+            if (Math.max(maxX - minX, maxY - minY) < minSize) continue;
+            points += xs.length;
+            boolean[] keep = simplify(xs, ys, tol);
+            List<Short> r = new ArrayList<>();
+            short lx = Short.MIN_VALUE, ly = Short.MIN_VALUE;
+            for (int k = 0; k < xs.length; k++) {
+                if (!keep[k]) continue;
+                short x = (short) Math.round(xs[k] * 100), y = (short) Math.round(Math.max(-85, Math.min(85, ys[k])) * 100);
+                if (x == lx && y == ly) continue;
+                r.add(x); r.add(y); lx = x; ly = y;
+            }
+            if (r.size() < 8) continue;
+            short[] arr = new short[r.size()];
+            for (int k = 0; k < arr.length; k++) arr[k] = r.get(k);
+            rings.add(arr);
+            kept += arr.length / 2;
+        }
+        o.writeShort(rings.size());
+        for (short[] r : rings) {
+            o.writeInt(r.length / 2);
+            o.writeShort(r[0]); o.writeShort(r[1]);
+            for (int k = 2; k < r.length; k += 2) {
+                int dx = r[k] - r[k - 2], dy = r[k + 1] - r[k - 1];
+                if (dx >= -127 && dx <= 127 && dy >= -127 && dy <= 127) { o.writeByte(dx); o.writeByte(dy); }
+                else { o.writeByte(-128); o.writeShort(r[k]); o.writeShort(r[k + 1]); }
+            }
+        }
+    }
+
+    static String cc(Map<String, String> row, String... fields) {
+        for (String f : fields) { String v = row.getOrDefault(f, ""); if (v.length() == 2 && !v.startsWith("-")) return v.toUpperCase(Locale.ROOT); }
+        return "--";
+    }
+
+    static double num(Map<String, String> row, String f, double def) {
+        try { return Double.parseDouble(row.getOrDefault(f, "").trim()); } catch (Exception e) { return def; }
+    }
+
+    /**
+     * world.bin, version 2: per country its code, map colour (1-7, so neighbours differ), label point,
+     * the zoom its name appears at, and its outline twice: low detail (whole world) and high detail (zoomed in).
+     */
+    static void world(Path shp, Path dbfPath, Path out) throws IOException {
+        List<Map<String, String>> rows = dbf(dbfPath);
+        List<Shape> shapes = polygons(shp);
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        DataOutputStream o = new DataOutputStream(body);
+        int countries = 0;
+        points = 0; kept = 0;
+        for (int i = 0; i < shapes.size(); i++) {
+            Shape s = shapes.get(i);
+            Map<String, String> row = rows.get(i);
+            if (s == null) continue;
+            String cc = cc(row, "ISO_A2_EH", "ISO_A2", "WB_A2");
+            if (cc.equals("AQ")) continue;
             o.writeByte(cc.charAt(0)); o.writeByte(cc.charAt(1));
-            o.writeShort(rings.size());
-            for (short[] r : rings) {
-                o.writeShort(r.length / 2);
-                for (short v : r) o.writeShort(v);
-            }
+            o.writeByte((int) num(row, "MAPCOLOR7", 1));
+            o.writeShort((int) Math.round(num(row, "LABEL_X", 0) * 100));
+            o.writeShort((int) Math.round(num(row, "LABEL_Y", 0) * 100));
+            o.writeByte((int) Math.round(num(row, "MIN_LABEL", 5) * 10));
+            writeRings(o, s, 0.06, 0.25);
+            writeRings(o, s, 0.008, 0.02);
             countries++;
         }
         try (DataOutputStream f = new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(out)))) {
             f.writeBytes("WMAP");
-            f.writeShort(1);
+            f.writeShort(2);
             f.writeShort(countries);
             f.write(body.toByteArray());
         }
         System.out.println("world: " + countries + " countries, points " + points + " -> " + kept + ", " + Files.size(out) / 1024 + " KB");
     }
 
-    /** Douglas–Peucker: marks the points to keep between s and e (tolerance in degrees). */
-    static void simplify(double[] x, double[] y, int s, int e, double tol, boolean[] keep) {
-        if (e <= s + 1) return;
-        double dx = x[e] - x[s], dy = y[e] - y[s], len = Math.hypot(dx, dy);
-        int best = -1; double far = 0;
-        for (int i = s + 1; i < e; i++) {
-            double d = len == 0 ? Math.hypot(x[i] - x[s], y[i] - y[s]) : Math.abs(dy * x[i] - dx * y[i] + x[e] * y[s] - y[e] * x[s]) / len;
-            if (d > far) { far = d; best = i; }
+    /** Countries whose first level is provinces grouped in regions: the map names the regions. */
+    static final Set<String> REGION_COUNTRIES = Set.of("IT", "FR", "ES");
+
+    /**
+     * states.bin: the states, regions and provinces of every country (Natural Earth admin 1): code, name,
+     * region (for the countries above), label point, the zoom its name appears at, box, outline.
+     */
+    static void states(Path shp, Path dbfPath, Path out) throws IOException {
+        List<Map<String, String>> rows = dbf(dbfPath);
+        List<Shape> shapes = polygons(shp);
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        DataOutputStream o = new DataOutputStream(body);
+        int n = 0;
+        points = 0; kept = 0;
+        for (int i = 0; i < shapes.size(); i++) {
+            Shape s = shapes.get(i);
+            Map<String, String> row = rows.get(i);
+            if (s == null) continue;
+            String cc = cc(row, "iso_a2");
+            if (cc.equals("AQ")) continue;
+            String name = row.getOrDefault("name", "").trim();
+            if (name.isEmpty()) name = row.getOrDefault("name_en", "").trim();
+            String region = REGION_COUNTRIES.contains(cc) ? row.getOrDefault("region", "").trim() : "";
+            double minX = 999, maxX = -999, minY = 999, maxY = -999;
+            for (int r = 0; r < s.xs().size(); r++) for (int k = 0; k < s.xs().get(r).length; k++) {
+                minX = Math.min(minX, s.xs().get(r)[k]); maxX = Math.max(maxX, s.xs().get(r)[k]);
+                minY = Math.min(minY, s.ys().get(r)[k]); maxY = Math.max(maxY, s.ys().get(r)[k]);
+            }
+            o.writeByte(cc.charAt(0)); o.writeByte(cc.charAt(1));
+            o.writeUTF(name);
+            o.writeUTF(region);
+            o.writeShort((int) Math.round(num(row, "longitude", (minX + maxX) / 2) * 100));
+            o.writeShort((int) Math.round(num(row, "latitude", (minY + maxY) / 2) * 100));
+            o.writeByte((int) Math.round(num(row, "min_label", 6) * 10));
+            o.writeShort((int) Math.floor(minX * 100)); o.writeShort((int) Math.floor(Math.max(-85, minY) * 100));
+            o.writeShort((int) Math.ceil(maxX * 100)); o.writeShort((int) Math.ceil(Math.min(85, maxY) * 100));
+            writeRings(o, s, 0.012, 0.03);
+            n++;
         }
-        if (far > tol) {
-            keep[best] = true;
-            simplify(x, y, s, best, tol, keep);
-            simplify(x, y, best, e, tol, keep);
+        try (DataOutputStream f = new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(out)))) {
+            f.writeBytes("SMAP");
+            f.writeShort(1);
+            f.writeShort(n);
+            f.write(body.toByteArray());
+        }
+        System.out.println("states: " + n + ", points " + points + " -> " + kept + ", " + Files.size(out) / 1024 + " KB");
+    }
+
+    /** Douglas–Peucker without recursion (rings can have 100,000 points): which points to keep. */
+    static boolean[] simplify(double[] x, double[] y, double tol) {
+        int n = x.length;
+        boolean[] keep = new boolean[n];
+        keep[0] = true; keep[n - 1] = true;
+        ArrayDeque<int[]> stack = new ArrayDeque<>();
+        stack.push(new int[]{0, n - 1});
+        while (!stack.isEmpty()) {
+            int[] se = stack.pop();
+            int s = se[0], e = se[1];
+            if (e <= s + 1) continue;
+            double dx = x[e] - x[s], dy = y[e] - y[s], len = Math.hypot(dx, dy);
+            int best = -1; double far = 0;
+            for (int i = s + 1; i < e; i++) {
+                double d = len == 0 ? Math.hypot(x[i] - x[s], y[i] - y[s]) : Math.abs(dy * x[i] - dx * y[i] + x[e] * y[s] - y[e] * x[s]) / len;
+                if (d > far) { far = d; best = i; }
+            }
+            if (far > tol) {
+                keep[best] = true;
+                stack.push(new int[]{s, best});
+                stack.push(new int[]{best, e});
+            }
+        }
+        return keep;
+    }
+
+    static Path find(Path dir, String name) throws IOException {
+        try (var s = Files.walk(dir)) {
+            return s.filter(p -> p.getFileName().toString().equals(name)).findFirst()
+                .orElseThrow(() -> new FileNotFoundException(name + " not found under " + dir));
         }
     }
 }

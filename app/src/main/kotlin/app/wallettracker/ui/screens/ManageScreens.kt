@@ -238,7 +238,7 @@ fun AccountEditScreen(vm: AppViewModel, accountId: Long, onClose: () -> Unit) {
         }
         // The bank's fee on payments in another currency (only matters if this card has one).
         Label(stringResource(R.string.foreign_fee))
-        OutlinedTextField(
+        app.wallettracker.ui.MoneyField(
             value = feeText, onValueChange = { v -> if (v.length <= 5 && v.all { it.isDigit() || it == ',' || it == '.' }) feeText = v },
             placeholder = { Text(stringResource(R.string.foreign_fee_none)) }, suffix = { Text("%") }, singleLine = true,
             isError = showErrors && feeText.isNotBlank() && feePct == null,
@@ -260,12 +260,12 @@ fun AccountEditScreen(vm: AppViewModel, accountId: Long, onClose: () -> Unit) {
         AlertDialog(
             onDismissRequest = { correcting = false },
             title = { Text(stringResource(R.string.correct_balance)) },
-            text = {
+            text = { app.wallettracker.ui.InlineKeypad {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.correct_balance_text))
                     SignedAmountField(realText, { realText = it }, Money.symbol(existing.currency), Modifier.fillMaxWidth())
                 }
-            },
+            } },
             confirmButton = {
                 TextButton(onClick = {
                     Money.parseSigned(realText)?.let { real ->

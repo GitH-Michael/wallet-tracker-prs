@@ -94,6 +94,11 @@ fun MonthlySummaryScreen(vm: AppViewModel, onBack: () -> Unit, onOpenTx: (Long) 
 
     val inMonth = remember(data, month) { data.transactions.filter { period.contains(it.date) } }
     val io = remember(data, month) { Calc.inOut(data, inMonth) }
+    // As paid, per currency (purchase currency first, the main one small below; mixed: the main total first).
+    val asPaid = remember(data, month) { Calc.spendingByCategoryAsPaid(data, inMonth) }
+    val incomeCur = remember(data, month) { app.wallettracker.ui.perCurrency(inMonth, { data.currencyOf(it) }) { Calc.income(it) }.filterValues { it != 0L } }
+    val spentCur = remember(data, month) { app.wallettracker.ui.perCurrency(inMonth, { data.currencyOf(it) }) { Calc.spending(it) }.filterValues { it != 0L } }
+    val netCur = remember(incomeCur, spentCur) { (incomeCur.keys + spentCur.keys).associateWith { (incomeCur[it] ?: 0L) - (spentCur[it] ?: 0L) }.filterValues { it != 0L } }
     val ioPrev = remember(data, month) { Calc.inOut(data, data.transactions.filter { prevPeriod.contains(it.date) }) }
     val cats = remember(data, month) { Calc.spendingByCategory(data, period) }
     val prevCats = remember(data, month) { Calc.spendingByCategory(data, prevPeriod).toMap() }
@@ -141,10 +146,10 @@ fun MonthlySummaryScreen(vm: AppViewModel, onBack: () -> Unit, onOpenTx: (Long) 
                 item {
                     SectionCard {
                         Row(Modifier.fillMaxWidth()) {
-                            LabeledValue(stringResource(R.string.income), io.income, main, extra.income, Modifier.weight(1f))
-                            LabeledValue(stringResource(R.string.spent), io.spending, main, extra.expense, Modifier.weight(1f))
-                            LabeledValue(
-                                stringResource(R.string.net), io.net, main, if (io.net >= 0) extra.income else extra.expense,
+                            app.wallettracker.ui.LabeledTotal(stringResource(R.string.income), incomeCur, data, extra.income, Modifier.weight(1f))
+                            app.wallettracker.ui.LabeledTotal(stringResource(R.string.spent), spentCur, data, extra.expense, Modifier.weight(1f))
+                            app.wallettracker.ui.LabeledTotal(
+                                stringResource(R.string.net), netCur, data, if (io.net >= 0) extra.income else extra.expense,
                                 Modifier.weight(1f), sign = if (io.net > 0) Sign.PLUS else Sign.NONE,
                             )
                         }
@@ -220,7 +225,7 @@ fun MonthlySummaryScreen(vm: AppViewModel, onBack: () -> Unit, onOpenTx: (Long) 
                                         color = if (up) extra.expense else MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                     Spacer(Modifier.width(12.dp))
-                                    MoneyText(v, main, fontWeight = FontWeight.Medium)
+                                    app.wallettracker.ui.MixedTotal(asPaid[id] ?: mapOf(main to v), data, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                                 }
                             }
                         }

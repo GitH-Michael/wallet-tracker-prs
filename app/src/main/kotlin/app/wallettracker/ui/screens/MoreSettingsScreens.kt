@@ -163,6 +163,24 @@ fun CurrenciesScreen(vm: AppViewModel, onBack: () -> Unit) {
                 }
             }
             Text(stringResource(R.string.main_currency_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Amounts are shown as paid; this adds the main-currency equivalent, small, below them.
+            val showMain by vm.showMainEquivalent.collectAsState()
+            Card(
+                onClick = { vm.setShowMainEquivalent(!showMain) }, shape = WShape.card,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = cardBorder(),
+            ) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.show_main_equivalent, Money.symbol(data.mainCurrency)), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                        Text(
+                            stringResource(R.string.show_main_equivalent_hint, Money.symbol(data.mainCurrency)),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    androidx.compose.material3.Switch(checked = showMain, onCheckedChange = { vm.setShowMainEquivalent(it) })
+                }
+            }
 
             Text(stringResource(R.string.other_currencies), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(stringResource(R.string.rates_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -466,7 +484,7 @@ private fun BudgetRow(
                 MoneyText(spent, currency, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        OutlinedTextField(
+        app.wallettracker.ui.MoneyField(
             value = text, onValueChange = { if (Money.isValidInput(it)) onChange(it) },
             placeholder = { Text("—") }, suffix = { Text(symbol) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),

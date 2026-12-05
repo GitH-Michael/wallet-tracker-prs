@@ -133,7 +133,7 @@ fun RecurringEditor(
         )
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) { app.wallettracker.ui.KeypadHost {
         Scaffold(
             topBar = {
                 TopAppBar(
@@ -179,7 +179,7 @@ fun RecurringEditor(
                     singleLine = true, modifier = Modifier.fillMaxWidth(), shape = WShape.field,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
-                OutlinedTextField(
+                app.wallettracker.ui.MoneyField(
                     value = amountText, onValueChange = { if (Money.isValidInput(it)) amountText = it },
                     label = { Text(stringResource(R.string.amount)) }, suffix = { Text(Money.symbol(currency)) },
                     isError = showErrors && (amount == null || amount <= 0),
@@ -197,7 +197,7 @@ fun RecurringEditor(
                 if (kind == TxKind.TRANSFER) {
                     Label(stringResource(R.string.to_account))
                     AccountChoice(accounts, toAccountId) { toAccountId = it }
-                    OutlinedTextField(
+                    app.wallettracker.ui.MoneyField(
                         value = feeText, onValueChange = { if (Money.isValidInput(it)) feeText = it },
                         label = { Text(stringResource(R.string.fee)) }, suffix = { Text(Money.symbol(currency)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -236,7 +236,7 @@ fun RecurringEditor(
                 }
             }
         }
-    }
+    } }
 
     if (pickDate) {
         val state = rememberDatePickerState(initialSelectedDateMillis = start * 86_400_000L)

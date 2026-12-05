@@ -1,5 +1,6 @@
 package app.wallettracker.ui
 
+import app.wallettracker.domain.StatementCheck
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -67,6 +68,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val rowTitle: StateFlow<app.wallettracker.data.RowField> = prefs.rowTitle
     val rowSubtitle: StateFlow<app.wallettracker.data.RowField> = prefs.rowSubtitle
     fun setRowTitle(f: app.wallettracker.data.RowField) = prefs.setRowTitle(f)
+    val showMainEquivalent: StateFlow<Boolean> = prefs.showMainEquivalent
+    fun setShowMainEquivalent(on: Boolean) = prefs.setShowMainEquivalent(on)
     fun setRowSubtitle(f: app.wallettracker.data.RowField) = prefs.setRowSubtitle(f)
     val onboarded: StateFlow<Boolean> = prefs.onboarded
     val lockEnabled: StateFlow<Boolean> = prefs.lockEnabled
@@ -187,12 +190,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val statement: Statement, val plan: ImportPlan, val lines: List<ImportLine>,
         val table: StatementTable? = null,
         val columns: ColumnMapping? = null,
+        /** Opened to check the account against the statement (what's missing), not to import it all. */
+        val check: Boolean = false,
     )
 
     /** A table whose columns the user is confirming (first time a layout is seen, or "Colonne" from the review). */
     data class ColumnsStep(val table: StatementTable, val columns: ColumnMapping)
 
     val importSession = MutableStateFlow<ImportSession?>(null)
+    /** The next file is opened to check the account against it (see [StatementCheck]). */
+    var checkingStatement = false
     val importColumns = MutableStateFlow<ColumnsStep?>(null)
 
     /** The app account a file belongs to: the one chosen last time for the same file kind, else one in the file's currency. */
@@ -264,7 +271,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         columns: ColumnMapping? = importSession.value?.columns,
     ) {
         val plan = ImportPlanner.plan(st, accountId, data.value, prefs.transferRules())
-        importSession.value = ImportSession(st, plan, plan.lines, table, columns)
+        importSession.value = ImportSession(st, plan, plan.lines, table, columns, check = importSession.value?.check ?: checkingStatement)
     }
 
     /** The user says which account the file belongs to: remembered for next time, proposals redone. */
@@ -316,7 +323,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         return r
     }
 
-    fun clearImport() { importSession.value = null; importColumns.value = null }
+    fun clearImport() { importSession.value = null; importColumns.value = null; checkingStatement = false }
+
+    /** From the check: the lines missing in the app go to the usual review (categories, then import). */
+    fun addMissingFromCheck() {
+        val s = importSession.value ?: return
+        importSession.value = s.copy(check = false, lines = s.lines.filter { it.duplicateOf == null }.map { it.copy(include = true) })
+    }
+
+    /** The check for the file being looked at ([bankTyped]: the bank's balance the user typed, if the file has none). */
+    fun statementCheck(bankTyped: Long? = null): StatementCheck? {
+        val s = importSession.value ?: return null
+        val days = s.statement.lines.filter { !it.pending }.map { it.date }
+        return StatementCheck.of(data.value, s.plan, if (days.isEmpty()) null else days.min()..days.max(), bankTyped)
+    }
 
     // ----- "Da gestire" -----
     suspend fun resolveInboxLine(item: InboxItem, t: Txn) {

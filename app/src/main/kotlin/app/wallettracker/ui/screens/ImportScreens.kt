@@ -35,6 +35,8 @@ import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.UploadFile
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material.icons.rounded.Balance
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -115,7 +117,7 @@ import kotlin.math.abs
  * choice: full control), then import. Undecided lines go to "Da gestire".
  */
 @Composable
-fun ImportScreen(vm: AppViewModel, onBack: () -> Unit, onOpenInbox: () -> Unit) {
+fun ImportScreen(vm: AppViewModel, onBack: () -> Unit, onOpenInbox: () -> Unit, check: Boolean = false, onOpenTx: (Long) -> Unit = {}) {
     val ctx = LocalContext.current
     val data by vm.data.collectAsState()
     val session by vm.importSession.collectAsState()
@@ -128,6 +130,9 @@ fun ImportScreen(vm: AppViewModel, onBack: () -> Unit, onOpenInbox: () -> Unit) 
     var editing by remember { mutableStateOf<String?>(null) }
     var onlyAttention by remember { mutableStateOf(false) }
     val notRecognised = stringResource(R.string.import_not_recognised)
+    // Opened to check an account against a statement: the next file is read for that.
+    LaunchedEffect(check) { if (check && vm.importSession.value == null) vm.checkingStatement = true }
+    val checking = session?.check ?: check
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             loading = true
@@ -146,7 +151,7 @@ fun ImportScreen(vm: AppViewModel, onBack: () -> Unit, onOpenInbox: () -> Unit) 
         topBar = {
             TopAppBar(
                 navigationIcon = { IconButton(onClick = close) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) } },
-                title = { Text(stringResource(R.string.import_title)) },
+                title = { Text(stringResource(if (checking) R.string.check_title else R.string.import_title)) },
                 actions = { app.wallettracker.ui.HideButton(Modifier.padding(end = 8.dp)) },
             )
         },
@@ -154,6 +159,7 @@ fun ImportScreen(vm: AppViewModel, onBack: () -> Unit, onOpenInbox: () -> Unit) 
         bottomBar = {
             if (columnsStep != null) return@Scaffold
             val s = session ?: return@Scaffold
+            if (s.check) return@Scaffold
             val included = s.lines.filter { it.include }
             val ready = included.count { !ImportPlanner.needsAttention(it, data) }
             val later = included.size - ready
@@ -195,8 +201,8 @@ fun ImportScreen(vm: AppViewModel, onBack: () -> Unit, onOpenInbox: () -> Unit) 
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Spacer(Modifier.height(24.dp))
-                Icon(Icons.Rounded.UploadFile, null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.primary)
-                Text(stringResource(R.string.import_intro), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+                Icon(if (checking) Icons.Rounded.Balance else Icons.Rounded.UploadFile, null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.primary)
+                Text(stringResource(if (checking) R.string.check_intro else R.string.import_intro), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
                 Text(stringResource(R.string.import_supported), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 Button(
                     onClick = { vm.allowExternalActivity(); picker.launch(arrayOf("*/*")) },
@@ -210,6 +216,10 @@ fun ImportScreen(vm: AppViewModel, onBack: () -> Unit, onOpenInbox: () -> Unit) 
             return@Scaffold
         }
 
+        if (s.check) {
+            StatementCheckContent(vm, data, s, Modifier.padding(pad), onOpenTx)
+            return@Scaffold
+        }
         val account = data.accountById[s.plan.accountId]
         val attentionCount = s.lines.count { it.include && ImportPlanner.needsAttention(it, data) }
         val shown = if (onlyAttention) s.lines.filter { ImportPlanner.needsAttention(it, data) } else s.lines

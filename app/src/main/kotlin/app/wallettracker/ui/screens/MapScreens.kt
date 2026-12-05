@@ -78,6 +78,7 @@ import app.wallettracker.ui.Dates
 import app.wallettracker.ui.HideButton
 import app.wallettracker.ui.MapSpot
 import app.wallettracker.ui.MapView
+import app.wallettracker.ui.MixedTotal
 import app.wallettracker.ui.MoneyText
 import app.wallettracker.ui.SectionCard
 import app.wallettracker.ui.SectionTitle
@@ -96,7 +97,7 @@ private fun openCity(vm: AppViewModel, period: Period, key: String, onOpenFilter
 
 /** One city (or online) in a list: flag, name, how many entries, amount. */
 @Composable
-private fun CityRow(s: Calc.CitySpend, currency: String, onClick: () -> Unit) {
+private fun CityRow(s: Calc.CitySpend, data: AppData, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(WShape.field).clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -118,7 +119,8 @@ private fun CityRow(s: Calc.CitySpend, currency: String, onClick: () -> Unit) {
             )
         }
         Spacer(Modifier.width(8.dp))
-        MoneyText(s.amount, currency, fontWeight = FontWeight.Medium)
+        // As paid: one currency big with the main one small below; mixed: the main-currency total and each currency.
+        MixedTotal(s.byCurrency.ifEmpty { mapOf(data.mainCurrency to s.amount) }, data, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -157,8 +159,8 @@ fun SpendingMapCard(vm: AppViewModel, data: AppData, period: Period, onOpenMap: 
         // The tapped dot first, then the top cities.
         val chosen = placed?.spots?.firstOrNull { it.spend.key == selected }?.spend
         val top = spends.filter { it.key != "online" && it.key != chosen?.key }.take(if (chosen != null) 4 else 5)
-        (listOfNotNull(chosen) + top).forEach { s -> CityRow(s, currency) { openCity(vm, period, s.key, onOpenFiltered) } }
-        placed?.online?.let { s -> CityRow(s, currency) { openCity(vm, period, s.key, onOpenFiltered) } }
+        (listOfNotNull(chosen) + top).forEach { s -> CityRow(s, data) { openCity(vm, period, s.key, onOpenFiltered) } }
+        placed?.online?.let { s -> CityRow(s, data) { openCity(vm, period, s.key, onOpenFiltered) } }
         val unplaced = placed?.unplaced.orEmpty()
         if (unplaced.isNotEmpty()) {
             Spacer(Modifier.height(4.dp))
@@ -249,6 +251,7 @@ fun StoreCitiesScreen(vm: AppViewModel, onBack: () -> Unit) {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(stringResource(R.string.store_cities_ask), style = MaterialTheme.typography.bodyMedium)
                     CityCountryRow(data, place, onPlace = { place = it }, onCountryChosen = { vm.setLastCountry(it) })
+                    app.wallettracker.ui.OnlineSwitch(place.online) { place = place.copy(online = it) }
                 }
             },
             confirmButton = {
@@ -347,7 +350,7 @@ fun MapScreen(vm: AppViewModel, startPinning: Boolean, onBack: () -> Unit, onOpe
                             }
                         }
                         spot != null -> {
-                            CityRow(spot.spend, currency) { openCity(vm, period, spot.spend.key, onOpenFiltered) }
+                            CityRow(spot.spend, data) { openCity(vm, period, spot.spend.key, onOpenFiltered) }
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 OutlinedButton(onClick = { fix = spot.spend; pinning = true; marker = null }, modifier = Modifier.weight(1f), shape = WShape.button) {
                                     Text(stringResource(R.string.map_fix), maxLines = 1)

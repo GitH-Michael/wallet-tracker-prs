@@ -217,7 +217,7 @@ private fun MoneyDialog(title: String, currency: String, onDismiss: () -> Unit, 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { AmountInput(text, { text = it }, Money.symbol(currency)) },
+        text = { app.wallettracker.ui.InlineKeypad { AmountInput(text, { text = it }, Money.symbol(currency)) } },
         confirmButton = { TextButton(onClick = { cents?.let(onConfirm) }, enabled = cents != null && cents > 0) { Text(stringResource(R.string.ok)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
@@ -225,7 +225,7 @@ private fun MoneyDialog(title: String, currency: String, onDismiss: () -> Unit, 
 
 @Composable
 private fun AmountInput(text: String, onChange: (String) -> Unit, symbol: String, modifier: Modifier = Modifier, isError: Boolean = false) {
-    OutlinedTextField(
+    app.wallettracker.ui.MoneyField(
         value = text,
         onValueChange = { v -> if (Money.isValidInput(v)) onChange(v) },
         placeholder = { Text("0") },

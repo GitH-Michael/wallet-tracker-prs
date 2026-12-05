@@ -55,6 +55,7 @@ import androidx.compose.material.icons.rounded.SyncAlt
 import androidx.compose.material.icons.rounded.TableView
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.TrackChanges
+import androidx.compose.material.icons.rounded.Balance
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material.icons.automirrored.rounded.CallSplit
 import androidx.compose.material3.Button
@@ -89,7 +90,7 @@ import app.wallettracker.ui.cardBorder
 import app.wallettracker.ui.theme.WShape
 
 /** Where a guide topic's "Apri" button leads. */
-enum class GuideAction { TOUR, TOUR_ENTRIES, TOUR_CHARTS, TOUR_TRIPS, TOUR_SETTINGS, TRIPS, MAP, NEW_ENTRY, NEW_TRANSFER, ENTRIES, CHARTS, ACCOUNTS, CURRENCIES, CATEGORIES, ENTRY_SETTINGS, BUDGET, GOALS, RECURRING, DEBTS, PEOPLE, SUMMARY, IMPORT, INBOX, HOME_EDITOR, SECURITY, SETTINGS }
+enum class GuideAction { TOUR, TOUR_ENTRIES, TOUR_CHARTS, TOUR_TRIPS, TOUR_SETTINGS, TRIPS, MAP, NEW_ENTRY, NEW_TRANSFER, ENTRIES, CHARTS, ACCOUNTS, CURRENCIES, CATEGORIES, ENTRY_SETTINGS, BUDGET, GOALS, RECURRING, DEBTS, PEOPLE, SUMMARY, IMPORT, CHECK_STATEMENT, INBOX, HOME_EDITOR, SECURITY, SETTINGS }
 
 /** One topic of the guide: an icon, a title, the explanation (steps), and optionally where to go. */
 data class GuideTopic(val id: String, val icon: ImageVector, val title: Int, val body: Int, val action: GuideAction? = null)
@@ -135,6 +136,7 @@ val guideSections = listOf(
     )),
     GuideSection(R.string.guide_sec_import, listOf(
         GuideTopic("import", Icons.Rounded.UploadFile, R.string.guide_import_title, R.string.guide_import_body, GuideAction.IMPORT),
+        GuideTopic("check", Icons.Rounded.Balance, R.string.guide_check_title, R.string.guide_check_body, GuideAction.CHECK_STATEMENT),
         GuideTopic("inbox", Icons.Rounded.Inbox, R.string.guide_inbox_title, R.string.guide_inbox_body, GuideAction.INBOX),
     )),
     GuideSection(R.string.guide_sec_custom, listOf(

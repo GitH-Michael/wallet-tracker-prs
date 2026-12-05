@@ -666,7 +666,7 @@ private fun BudgetStep(s: SetupState, data: AppData, showErrors: Boolean) {
         Icons.Rounded.TrackChanges, Modifier.fillMaxWidth(),
     ) { s.budgetMode = BudgetMode.PER_CATEGORY }
     when (s.budgetMode) {
-        BudgetMode.TOTAL -> OutlinedTextField(
+        BudgetMode.TOTAL -> app.wallettracker.ui.MoneyField(
             value = s.budgetTotal, onValueChange = { if (Money.isValidInput(it)) s.budgetTotal = it },
             label = { Text(stringResource(R.string.budget_total)) }, suffix = { Text(sym) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -678,7 +678,7 @@ private fun BudgetStep(s: SetupState, data: AppData, showErrors: Boolean) {
                     IconBadge(CategoryIcons.get(c.icon), Color(c.color), size = 36.dp)
                     Spacer(Modifier.width(12.dp))
                     Text(if (c.name.isNotBlank()) c.name else c.displayName(ctx), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    OutlinedTextField(
+                    app.wallettracker.ui.MoneyField(
                         value = s.budgetByCategory[c.id] ?: "", onValueChange = { if (Money.isValidInput(it)) s.budgetByCategory[c.id] = it },
                         placeholder = { Text("—") }, suffix = { Text(sym) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
