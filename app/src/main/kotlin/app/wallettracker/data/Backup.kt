@@ -223,10 +223,11 @@ object Backup {
         val budgets = root.optJSONArray("budgets")?.objects()?.map { o -> Budget(o.longOrNull("categoryId"), o.getLong("amount"), o.longOrNull("subcategoryId")) }
             ?.filter { it.subcategoryId == null || it.subcategoryId in subIds }
             ?.filter { it.categoryId == null || it.categoryId in categoryIds } ?: emptyList()
-        val rates = root.optJSONArray("rates")?.objects()?.associate { o ->
+        val rates = root.optJSONArray("rates")?.objects()?.mapNotNull { o ->
             val c = o.getString("currency")
-            c to Rate(c, o.getDouble("perMain"), o.optLong("updatedAt"))
-        } ?: emptyMap()
+            val perMain = o.optDouble("perMain", Double.NaN).takeIf { it > 0.0 && it.isFinite() } ?: return@mapNotNull null
+            c to Rate(c, perMain, o.optLong("updatedAt"))
+        }?.toMap() ?: emptyMap()
         val main = root.optString("mainCurrency", accounts.firstOrNull()?.currency ?: "EUR")
         val rules = root.optJSONArray("importRules")?.objects()?.mapNotNull { o ->
             val kind = runCatching { TxKind.valueOf(o.getString("kind")) }.getOrNull() ?: return@mapNotNull null
