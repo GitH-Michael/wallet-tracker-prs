@@ -42,7 +42,7 @@ class ChangeMainTextTest {
     @Test
     fun aNewMainWithoutARateSaysTheRatesAreCleared() {
         val cleared = "Totals will be shown in the new currency. There is no exchange rate for it, so all exchange " +
-            "rates will be cleared until the next online update."
+            "rates will be cleared: set them again or update them online."
         assertEquals(cleared, textFor("GBP"))
         assertEquals(cleared, textFor("JPY"))
     }
