@@ -10,6 +10,7 @@ import app.wallettracker.data.Account
 import app.wallettracker.data.AppData
 import app.wallettracker.data.AppTheme
 import app.wallettracker.data.Debt
+import app.wallettracker.data.HomeSection
 import app.wallettracker.data.DebtDirection
 import app.wallettracker.data.Person
 import app.wallettracker.data.Rate
@@ -20,6 +21,9 @@ import app.wallettracker.ui.TxDetailsContent
 import app.wallettracker.ui.TxRow
 import app.wallettracker.ui.screens.AccountsCard
 import app.wallettracker.ui.screens.DebtsHomeCard
+import app.wallettracker.ui.screens.HomeActions
+import app.wallettracker.ui.screens.HomeModel
+import app.wallettracker.ui.screens.HomePanel
 import app.wallettracker.ui.theme.WalletTheme
 import org.junit.Rule
 import org.junit.Test
@@ -106,5 +110,22 @@ class NoRateScreensTest {
     fun debtsTotalCountsDebtOnceRateArrives() {
         show { DebtsHomeCard(data(brlRate), onOpen = {}) }
         compose.onNodeWithText("€17.00", useUnmergedTree = true).assertExists() // 7 € + 62 R$ / 6.2
+    }
+
+    @Test
+    fun homeBalanceWithoutRate() {
+        show { HomePanel(HomeSection.BALANCE, size = 1, HomeModel(data(emptyMap())), privacy = false, actions = HomeActions()) }
+        compose.onAllNodes(hasText("≈ €", substring = true)).assertCountEquals(0) // no converted line for the 558 R$
+        compose.onAllNodesWithText("€1,000.00", useUnmergedTree = true).assertCountEquals(2) // the total and the EUR line: 558 R$ not added 1:1
+        compose.onAllNodesWithText("€1,558.00", useUnmergedTree = true).assertCountEquals(0)
+        compose.onNodeWithText("Not counted in the total: no exchange rate yet for BRL").assertExists()
+    }
+
+    @Test
+    fun homeBalanceWithRate() {
+        show { HomePanel(HomeSection.BALANCE, size = 1, HomeModel(data(brlRate)), privacy = false, actions = HomeActions()) }
+        compose.onNodeWithText("≈ €90.00").assertExists() // 558 R$ / 6.2
+        compose.onNodeWithText("€1,090.00", useUnmergedTree = true).assertExists()
+        compose.onAllNodes(hasText("Not counted in the total", substring = true)).assertCountEquals(0)
     }
 }
