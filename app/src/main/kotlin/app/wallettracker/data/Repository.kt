@@ -27,6 +27,12 @@ data class SetupPlan(
     val platforms: List<String> = emptyList(),
 )
 
+/** A rate can be stored and divided by only when it is above 0 and finite. */
+internal fun usableRate(v: Double) = v > 0.0 && v.isFinite()
+
+/** Whether changing the main currency to [newMain] re-expresses the rates (true) or clears them all (false). */
+fun AppData.keepsRatesOnMainChange(newMain: String): Boolean = rates[newMain]?.perMain?.let(::usableRate) == true
+
 /**
  * Single source of truth. Every change is written to SQLite on a background
  * thread, then the in-memory copy is refreshed so all screens update.
@@ -218,7 +224,6 @@ class Repository(private val context: Context, private val db: WalletDb) {
         }
     }
 
-    private fun usableRate(v: Double) = v > 0.0 && v.isFinite()
     fun deleteRate(currency: String) = write { db.deleteRate(currency) }
 
     /** Changes the main currency and re-expresses every rate against the new one. */
@@ -228,7 +233,7 @@ class Repository(private val context: Context, private val db: WalletDb) {
         val now = System.currentTimeMillis()
         val pivot = d.rates[newMain]?.perMain // old-main units -> newMain units
         db.inTransaction { tx ->
-            if (pivot != null && usableRate(pivot)) {
+            if (pivot != null && d.keepsRatesOnMainChange(newMain)) {
                 d.rates.values.filter { it.currency != newMain }.forEach {
                     db.setRateIn(tx, Rate(it.currency, it.perMain / pivot, now))
                 }

@@ -266,6 +266,7 @@
     <string name="add_currency">Add a currency</string>
     <string name="change_main_title">Make %1$s the main currency?</string>
     <string name="change_main_text">Totals will be shown in the new currency and the exchange rates will be recalculated.</string>
+    <string name="change_main_text_no_rate">Totals will be shown in the new currency. There is no exchange rate for it, so all exchange rates will be cleared until the next online update.</string>
     <string name="change">Change</string>
     <string name="missing_rates">Set an exchange rate for %1$s</string>
     <string name="implied_rate">Rate of this transfer: %1$s</string>

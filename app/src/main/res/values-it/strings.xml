@@ -264,6 +264,7 @@
     <string name="add_currency">Aggiungi una valuta</string>
     <string name="change_main_title">Rendere %1$s la valuta principale?</string>
     <string name="change_main_text">I totali saranno mostrati nella nuova valuta e i tassi di cambio verranno ricalcolati.</string>
+    <string name="change_main_text_no_rate">I totali saranno mostrati nella nuova valuta. Non c\'è un tasso di cambio per essa, quindi tutti i tassi di cambio verranno cancellati fino al prossimo aggiornamento online.</string>
     <string name="change">Cambia</string>
     <string name="missing_rates">Imposta il cambio per %1$s</string>
     <string name="implied_rate">Cambio di questo trasferimento: %1$s</string>

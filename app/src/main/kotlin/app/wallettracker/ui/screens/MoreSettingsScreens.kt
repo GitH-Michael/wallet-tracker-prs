@@ -72,11 +72,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import app.wallettracker.R
+import app.wallettracker.data.AppData
 import app.wallettracker.data.Budget
 import app.wallettracker.data.CategoryKind
 import app.wallettracker.data.Currencies
 import app.wallettracker.data.Recurring
 import app.wallettracker.data.TxKind
+import app.wallettracker.data.keepsRatesOnMainChange
 import app.wallettracker.domain.Calc
 import app.wallettracker.domain.Money
 import app.wallettracker.ui.AppViewModel
@@ -273,7 +275,7 @@ fun CurrenciesScreen(vm: AppViewModel, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { confirmMain = null },
             title = { Text(stringResource(R.string.change_main_title, code)) },
-            text = { Text(stringResource(R.string.change_main_text)) },
+            text = { Text(stringResource(changeMainTextRes(data, code))) },
             confirmButton = {
                 TextButton(onClick = {
                     vm.setMainCurrency(code)
@@ -285,6 +287,10 @@ fun CurrenciesScreen(vm: AppViewModel, onBack: () -> Unit) {
         )
     }
 }
+
+/** The change-main-currency dialog's text: rates are recalculated, or cleared when [newMain] has no usable rate. */
+fun changeMainTextRes(data: AppData, newMain: String): Int =
+    if (data.keepsRatesOnMainChange(newMain)) R.string.change_main_text else R.string.change_main_text_no_rate
 
 // ---------------------------------------------------------------- recurring
 
