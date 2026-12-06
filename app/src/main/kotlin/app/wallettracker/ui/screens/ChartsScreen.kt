@@ -86,7 +86,10 @@ import app.wallettracker.ui.theme.LocalExtraColors
 import java.time.LocalDate
 
 @Composable
-fun ChartsScreen(vm: AppViewModel, onOpenFiltered: () -> Unit, onSummary: () -> Unit = {}, onOpenMap: (pin: Boolean) -> Unit = {}, onStoreCities: () -> Unit = {}) {
+fun ChartsScreen(
+    vm: AppViewModel, onOpenFiltered: () -> Unit, onSummary: () -> Unit = {}, onOpenMap: (pin: Boolean) -> Unit = {}, onStoreCities: () -> Unit = {},
+    onTrips: () -> Unit = {}, onOpenTrip: (Long) -> Unit = {}, onNewTrip: () -> Unit = {},
+) {
     val ctx = LocalContext.current
     val data by vm.data.collectAsState()
     val period by vm.chartPeriod.collectAsState()
@@ -318,6 +321,9 @@ fun ChartsScreen(vm: AppViewModel, onOpenFiltered: () -> Unit, onSummary: () -> 
 
             // Where the money was spent: the world map with the cities of the period.
             item { SpendingMapCard(vm, data, period, onOpenMap, onOpenFiltered, onStoreCities) }
+
+            // The trips of the period (Viaggi was a tab until 6 Dec 2026; the user put it here).
+            item { TripsChartCard(data, period, onAll = onTrips, onOpen = onOpenTrip, onNew = onNewTrip) }
         }
     }
 }

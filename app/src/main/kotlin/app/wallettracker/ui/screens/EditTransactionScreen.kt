@@ -11,7 +11,6 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Handshake
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.SyncAlt
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -117,8 +116,20 @@ import app.wallettracker.data.Category
 import app.wallettracker.data.CategoryKind
 import app.wallettracker.data.SplitPart
 import app.wallettracker.data.CatPart
-import app.wallettracker.ui.PlaceBlock
 import app.wallettracker.ui.PlaceValue
+import app.wallettracker.ui.ChoiceTiles
+import app.wallettracker.ui.MoreOptionsButton
+import app.wallettracker.ui.OptionRow
+import app.wallettracker.ui.OptionSwitchRow
+import androidx.compose.foundation.layout.PaddingValues
+import app.wallettracker.ui.TileText
+import androidx.compose.material.icons.automirrored.rounded.Notes
+import androidx.compose.material.icons.rounded.Calculate
+import androidx.compose.material.icons.rounded.CurrencyExchange
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Tune
 import app.wallettracker.ui.CompactCategoryField
 import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material.icons.rounded.Luggage
@@ -184,22 +195,24 @@ fun EditTransactionScreen(
     var viaId by rememberSaveable { mutableStateOf<Long?>(null) }
     var pickLink by remember { mutableStateOf(false) }
     var debtId by rememberSaveable { mutableStateOf<Long?>(null) }
-    // A new payment can carry its fee or its refund, filled in right here (saved together, linked).
-    var extra by rememberSaveable { mutableStateOf<app.wallettracker.data.LinkKind?>(null) }
+    // A new payment can carry its fee and/or its refund, filled in right here (saved together, linked to it).
+    var hasFee by rememberSaveable { mutableStateOf(false) }
+    var hasRefund by rememberSaveable { mutableStateOf(false) }
+    /** The fee typed by hand (when [extraTyped]). */
     var extraText by rememberSaveable { mutableStateOf("") }
+    var refundText by rememberSaveable { mutableStateOf("") }
     /** False = the fee follows the amount as [extraPct] (tenths of a percent); true = typed by hand. */
     var extraTyped by rememberSaveable { mutableStateOf(false) }
     var extraPct by rememberSaveable { mutableStateOf(10) }
     var refundAccountId by rememberSaveable { mutableStateOf<Long?>(null) }
     var refundDate by rememberSaveable { mutableStateOf<Long?>(null) } // null = same day as the payment
     var refundNote by rememberSaveable { mutableStateOf("") }
-    var pickRefundDate by remember { mutableStateOf(false) }
     // A card with a foreign-payment fee (Settings → Accounts) starts with the fee chosen while travelling:
     // remembered per card, as before (choose "Nessuna" when back home).
     LaunchedEffect(accountId, initialized) {
         val acc = accountId?.let { data.accountById[it] } ?: return@LaunchedEffect
-        if (initialized && existing == null && link == null && acc.foreignFeePct > 0 && vm.abroad(acc.id) && extra == null) {
-            extra = app.wallettracker.data.LinkKind.FEE
+        if (initialized && existing == null && link == null && acc.foreignFeePct > 0 && vm.abroad(acc.id) && !hasFee) {
+            hasFee = true
             extraTyped = false
             extraPct = kotlin.math.round(acc.foreignFeePct * 10).toInt()
         }
@@ -231,7 +244,8 @@ fun EditTransactionScreen(
         accountId = p.accountId ?: p.splits.maxByOrNull { it.amount }?.accountId ?: accountId
         split = false
         subcategoryId = null
-        extra = null
+        hasFee = false
+        hasRefund = false
         if (k == app.wallettracker.data.LinkKind.FEE) {
             // Locked to the purchase: category "Commissioni", same account, day and platform.
             kind = TxKind.EXPENSE
@@ -251,6 +265,15 @@ fun EditTransactionScreen(
     var showErrors by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var pickDate by remember { mutableStateOf(false) }
+    // "Opzioni aggiuntive": the menu with what's used less often.
+    var showOptions by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var pickTrip by remember { mutableStateOf(false) }
+    var newTrip by remember { mutableStateOf(false) }
+    var pickVia by remember { mutableStateOf(false) }
+    var addingPlatform by remember { mutableStateOf(false) }
+    var editFee by remember { mutableStateOf(false) }
+    var editRefund by remember { mutableStateOf(false) }
 
     LaunchedEffect(data.loaded) {
         if (initialized || !data.loaded) return@LaunchedEffect
@@ -333,14 +356,15 @@ fun EditTransactionScreen(
     // The fee/refund filled in on this screen: only for a new payment that isn't itself linked.
     val showExtras = existing == null && kind == TxKind.EXPENSE && link == null
     val autoFee = ((amount ?: 0L) * extraPct + 500) / 1000
-    val extraCents: Long? = if (extra == app.wallettracker.data.LinkKind.FEE && !extraTyped) autoFee else Money.parse(extraText)
+    val extraCents: Long? = if (!hasFee) null else if (!extraTyped) autoFee else Money.parse(extraText)
+    val refundCents: Long? = if (hasRefund) Money.parse(refundText) else null
     // A bill divided into categories: the rows below, and what's left for the first category.
     val catSplitting = catSplit && kind == TxKind.EXPENSE && !isFeeForm
     val rowAmounts = if (catSplitting) partRows.map { Money.parse(it.text) ?: 0L } else emptyList()
     val firstShare = (amount ?: 0L) - rowAmounts.sum()
     val problem: Int? = when {
         amount == null || amount <= 0 -> R.string.err_amount
-        showExtras && extra != null && (extraCents ?: 0L) <= 0L -> R.string.err_extra_amount
+        showExtras && ((hasFee && (extraCents ?: 0L) <= 0L) || (hasRefund && (refundCents ?: 0L) <= 0L)) -> R.string.err_extra_amount
         kind != TxKind.TRANSFER && categoryId == null && link != app.wallettracker.data.LinkKind.FEE -> R.string.err_category
         kind != TxKind.TRANSFER && subsHere.isNotEmpty() && subsHere.none { it.id == subcategoryId } -> R.string.subcategory_required
         kind != TxKind.TRANSFER && !splitting && accountId == null -> R.string.err_account
@@ -417,35 +441,47 @@ fun EditTransactionScreen(
             online = feeParent.online, tripId = feeParent.tripId, parts = emptyList(),
         ) else base
         if (toSave.country.isNotBlank()) vm.setLastCountry(toSave.country)
-        // The fee or refund filled in on this screen is saved together with the payment, linked to it.
-        val cents = extraCents ?: 0L
-        val child: Txn? = if (!showExtras || cents <= 0L) null else when (extra) {
-            app.wallettracker.data.LinkKind.FEE -> app.wallettracker.data.WalletDb.feeFor(toSave, cents)
-            app.wallettracker.data.LinkKind.REFUND -> Txn(
-                kind = TxKind.INCOME, date = refundDate ?: toSave.date, amount = cents,
+        // The fee and the refund filled in on this screen are saved together with the payment, linked to it.
+        val feeCents = if (showExtras) extraCents ?: 0L else 0L
+        val backCents = if (showExtras) refundCents ?: 0L else 0L
+        val children = listOfNotNull(
+            if (feeCents > 0L) app.wallettracker.data.WalletDb.feeFor(toSave, feeCents) else null,
+            if (backCents <= 0L) null else Txn(
+                kind = TxKind.INCOME, date = refundDate ?: toSave.date, amount = backCents,
                 categoryId = data.categories.firstOrNull { it.key == "refunds" && !it.archived }?.id,
                 accountId = refundAccountId?.takeIf { id -> accounts.any { it.id == id } } ?: toSave.accountId ?: toSave.splits.maxByOrNull { it.amount }?.accountId,
                 note = refundNote.trim(), link = app.wallettracker.data.LinkKind.REFUND, tripId = toSave.tripId,
-            )
-            null -> null
-        }
-        if (child != null) vm.saveTxnWithLinked(toSave, child) else vm.saveTxn(toSave)
+            ),
+        )
+        if (children.isNotEmpty()) vm.saveTxnWithLinked(toSave, children) else vm.saveTxn(toSave)
         onClose()
     }
 
-    /** "Nessuna / Commissione / Rimborso" in the new payment's dropdown. */
-    fun chooseExtra(k: app.wallettracker.data.LinkKind?) {
-        extra = k
+    /** The new payment's own fee, on or off ("Commissione pagata"). A card with a foreign-payment fee remembers it for its next payments. */
+    fun setFee(on: Boolean) {
+        hasFee = on
         val acc = accountId?.let { data.accountById[it] }
-        // A card with a foreign-payment fee remembers the choice for its next payments.
-        if (acc != null && acc.foreignFeePct > 0) vm.setAbroad(acc.id, k == app.wallettracker.data.LinkKind.FEE)
-        when (k) {
-            app.wallettracker.data.LinkKind.FEE -> {
-                extraTyped = false
-                extraPct = acc?.foreignFeePct?.takeIf { it > 0 }?.let { kotlin.math.round(it * 10).toInt() } ?: 10
-            }
-            app.wallettracker.data.LinkKind.REFUND -> { extraText = ""; extraTyped = true; refundAccountId = accountId; refundDate = null }
-            null -> Unit
+        if (acc != null && acc.foreignFeePct > 0) vm.setAbroad(acc.id, on)
+        if (on) {
+            extraTyped = false
+            extraPct = acc?.foreignFeePct?.takeIf { it > 0 }?.let { kotlin.math.round(it * 10).toInt() } ?: 10
+        }
+    }
+
+    // "Opzioni aggiuntive": what's used less often, in a menu that opens from the bottom. Its button says what's in
+    // use in it (a trip set by itself, a card's foreign fee…), so nothing set is ever hidden.
+    val optionsAvailable = !isFeeForm && (data.trips.isNotEmpty() || kind != TxKind.TRANSFER)
+    val inUse = buildList {
+        tripId?.let { data.tripById[it] }?.let { add(it.name) }
+        if (kind != TxKind.TRANSFER) {
+            if (online) add(stringResource(R.string.place_bought_online))
+            viaId?.let { id -> data.platforms.firstOrNull { it.id == id } }?.let { add(it.name) }
+            if (showExtras && hasFee) add(stringResource(R.string.extra_seg_fee))
+            if (showExtras && hasRefund) add(stringResource(R.string.extra_seg_refund))
+            if (catSplitting) add(stringResource(R.string.parts_toggle))
+            if (splitting) add(stringResource(R.string.split_toggle))
+            if (linkedTo != null && link != null && linkedTo != existing?.id) add(stringResource(R.string.linked_short))
+            if (debtId != null) add(stringResource(R.string.debt_short))
         }
     }
 
@@ -477,215 +513,101 @@ fun EditTransactionScreen(
                 .animateContentSize(),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (!isFeeForm) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                TxKind.entries.forEachIndexed { i, k ->
-                    SegmentedButton(
-                        selected = kind == k,
-                        onClick = {
-                            kind = k
-                            val c = categoryId?.let { data.categoryById[it] }
-                            if (c != null && c.kind != (if (k == TxKind.INCOME) CategoryKind.INCOME else CategoryKind.EXPENSE)) {
-                                categoryId = null
-                                subcategoryId = null
-                            }
-                            if (k != TxKind.EXPENSE) split = false
-                        },
-                        shape = SegmentedButtonDefaults.itemShape(i, TxKind.entries.size, WShape.segment),
-                        icon = {}, // no tick: "Trasferimento interno" needs the room (it wraps onto two lines)
-                        modifier = Modifier.height(56.dp), // same height for all three
-                    ) { Text(kindLabel(ctx, k), maxLines = 2, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge) }
-                }
-            }
+            // The type of entry: three tiles, the same as every other choice on this page.
+            if (!isFeeForm) ChoiceTiles(
+                TxKind.entries, 3, isSelected = { it == kind },
+                onClick = { k ->
+                    kind = k
+                    val c = categoryId?.let { data.categoryById[it] }
+                    if (c != null && c.kind != (if (k == TxKind.INCOME) CategoryKind.INCOME else CategoryKind.EXPENSE)) {
+                        categoryId = null
+                        subcategoryId = null
+                    }
+                    if (k != TxKind.EXPENSE) split = false
+                },
+            ) { k -> TileText(stringResource(when (k) { TxKind.EXPENSE -> R.string.kind_expense; TxKind.INCOME -> R.string.kind_income; TxKind.TRANSFER -> R.string.kind_transfer_short })) }
 
             AmountInput(amountText, Money.symbol(currency), autoFocus = existing == null) { amountText = it }
 
-            if (feeParent != null) {
-                // Category, account, platform and day are the purchase's: shown, not editable.
-                FeeLockedCard(data, feeParent)
-            } else if (kind != TxKind.TRANSFER) {
-                CategoryFields(
-                    categories = categories,
-                    subcategories = data.subcategories,
-                    categoryId = categoryId,
-                    subcategoryId = subcategoryId,
-                    showErrors = showErrors && link != app.wallettracker.data.LinkKind.FEE,
+            // A fee of a purchase: category, account, platform and day are the purchase's (shown, not editable).
+            if (feeParent != null) FeeLockedCard(data, feeParent)
+
+            // The category in one field ("Cibo › Bar"), and right under it the description (the user's choice, 6 Dec 2026).
+            if (!isFeeForm && kind != TxKind.TRANSFER) {
+                CompactCategoryField(
+                    categories, data.subcategories, categoryId, subcategoryId,
+                    isError = showErrors && link != app.wallettracker.data.LinkKind.FEE, data = data,
                     // New ones can be made right here, without losing what's already typed.
                     onCreateCategory = { name, names -> vm.quickAddCategory(name, categoryKind, names) },
                     onCreateSubcategory = { catId, name, emoji, color, names -> vm.quickAddSubcategory(catId, name, emoji, color, names) },
-                    data = data,
                 ) { c, s ->
                     categoryId = c
                     subcategoryId = s
                 }
             }
-
-            // One bill, several categories (e.g. a club: ticket, drinks and food on the same bill).
-            if (kind == TxKind.EXPENSE && !isFeeForm) {
-                CategorySplitToggle(catSplit) { on -> catSplit = on; if (on && partRows.isEmpty()) partRows.add(PartRow()) }
-                AnimatedVisibility(catSplitting) {
-                    PartsEditor(data, categories, partRows, firstShare, amount ?: 0L, currency, categoryId, subcategoryId, showErrors)
+            val noteField: @Composable () -> Unit = {
+                NoteField(data, note, { note = it }, suggestions = if (isFeeForm) emptyList() else remember(data, kind, note, categoryId, subcategoryId) {
+                    Suggest.forNote(data, kind, note).filter { !(it.categoryId == categoryId && it.subcategoryId == subcategoryId) }
+                }) { hit ->
+                    note = hit.note
+                    categoryId = hit.categoryId
+                    subcategoryId = hit.subcategoryId
+                    if (!splitting) hit.accountId?.takeIf { id -> accounts.any { it.id == id } }?.let { accountId = it }
                 }
             }
-
-            if (isFeeForm) {
-                // nothing more to choose: see the locked card above
-            } else if (kind == TxKind.TRANSFER) {
-                FieldLabel(stringResource(R.string.from_account))
-                AccountChips(accounts, accountId) { accountId = it }
-                FieldLabel(stringResource(R.string.to_account))
-                AccountChips(accounts, toAccountId) { toAccountId = it }
-                MoneyField(feeText, stringResource(R.string.fee), Money.symbol(currency)) { feeText = it }
-                if (crossCurrency) {
-                    MoneyField(receivedText, stringResource(R.string.received_amount), Money.symbol(toCurrency)) { receivedText = it }
-                    val received = Money.parse(receivedText)
-                    if (amount != null && amount > 0 && received != null && received > 0) {
-                        val implied = received.toDouble() / amount
-                        Text(
-                            stringResource(R.string.implied_rate, "1 ${Money.symbol(currency)} = ${rateToInput(implied)} ${Money.symbol(toCurrency)}"),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Row(
-                            Modifier.fillMaxWidth().clip(WShape.small).clickable { updateRate = !updateRate },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(checked = updateRate, onCheckedChange = { updateRate = it })
-                            Text(stringResource(R.string.use_rate_for_totals), style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                }
-            } else {
-                FieldLabel(stringResource(if (kind == TxKind.INCOME) R.string.to_account else R.string.paid_with))
-                AnimatedVisibility(!split) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        accounts.forEach { a ->
-                            FilterChip(
-                                selected = accountId == a.id,
-                                onClick = { accountId = a.id },
-                                label = { Text(a.name) },
-                                leadingIcon = { ColorDot(Color(a.color)) },
-                            )
-                        }
-                    }
-                }
-                // Split is a separate switch, clearly different from the accounts above. Payments only.
-                if (kind == TxKind.EXPENSE && accounts.size >= 2) {
-                    SplitToggle(split) { split = it }
-                }
-                AnimatedVisibility(splitting) {
-                    SplitEditor(accounts, splitTexts, amount ?: 0L, currency)
-                }
-                // Paid through PayPal, Wise… (the money still comes from the account above).
-                PlatformChips(vm, data.platforms, viaId) { viaId = it }
-            }
+            if (kind != TxKind.TRANSFER) noteField()
 
             if (!isFeeForm) {
-                FieldLabel(stringResource(R.string.date))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val today = LocalDate.now().toEpochDay()
-                    FilterChip(selected = date == today, onClick = { date = today }, label = { Text(stringResource(R.string.today)) })
-                    AssistChip(
-                        onClick = { pickDate = true },
-                        label = { Text(Dates.short(date)) },
-                        leadingIcon = { Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(18.dp)) },
-                    )
-                }
-                // The trip it belongs to (set by itself during a trip).
-                if (data.trips.isNotEmpty()) TripField(data, tripId, date) { tripId = it; tripTouched = true }
-            }
-
-            // Links: this payment's own fee/refund (filled in here), or this entry belongs to another one,
-            // or it repays a credit/debt. Big, clear buttons (the user's choice).
-            if (kind != TxKind.TRANSFER) {
-                val hasLinkedParent = linkedTo?.let { data.txnById[it] }?.takeIf { it.id != existing?.id } != null && link != null
-                val canRepay = debtId == null && data.openDebts.isNotEmpty() && !isFeeForm
-                if (showExtras || !hasLinkedParent || canRepay) FieldLabel(stringResource(R.string.links_optional))
-                if (showExtras) {
-                    val payAcc = accountId?.let { data.accountById[it] }
-                    ExtraSection(
-                        extra = extra, onChoose = ::chooseExtra,
-                        amountText = if (extra == app.wallettracker.data.LinkKind.FEE && !extraTyped) (if (autoFee > 0) Money.toInput(autoFee) else "") else extraText,
-                        onAmount = { extraText = it; extraTyped = true },
-                        symbol = Money.symbol(currency), purchase = amount ?: 0L, currency = currency,
-                        cardPct = payAcc?.foreignFeePct ?: 0.0, chosenPct = if (extraTyped) null else extraPct,
-                        onPct = { p -> extraPct = p; extraTyped = false },
-                        accounts = accounts, refundAccountId = refundAccountId ?: accountId, onRefundAccount = { refundAccountId = it },
-                        refundDate = refundDate ?: date, onPickRefundDate = { pickRefundDate = true },
-                        refundNote = refundNote, onRefundNote = { refundNote = it },
-                    )
-                }
-                if (!hasLinkedParent) {
-                    ActionCard(Icons.Rounded.Link, stringResource(R.string.link_add_title), stringResource(R.string.link_add_hint)) { pickLink = true }
-                } else {
-                    LinkSection(data, existing?.id, linkedTo, link, onPick = { pickLink = true }, onClear = { linkedTo = null; link = null }) { cents ->
-                        amountText = Money.toInput(cents)
-                    }
-                }
-                if (canRepay) {
-                    ActionCard(Icons.Rounded.Handshake, stringResource(R.string.debt_repay_title), stringResource(R.string.debt_repay_hint)) { pickDebt = true }
-                }
-            }
-
-            // Where: the city (or online) with the country next to it, then the store (the user's design).
-            if (kind != TxKind.TRANSFER && !isFeeForm) {
-                FieldLabel(stringResource(R.string.place_where))
-                PlaceBlock(
-                    data, PlaceValue(city, country, online), place, categoryId, subcategoryId,
-                    onPlace = { city = it.city; country = it.country; online = it.online },
-                    onStore = { place = it },
-                    onCountryChosen = { vm.setLastCountry(it) },
-                )
-            }
-
-            // Description last (the user's choice). From past entries with a similar description,
-            // the app suggests category, sub-category and account; one tap applies them.
-            OutlinedTextField(
-                value = note,
-                onValueChange = { note = it },
-                label = { Text(stringResource(R.string.note)) },
-                placeholder = { Text(stringResource(R.string.note_hint)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                shape = WShape.field,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            )
-            val suggestions = remember(data, kind, note, categoryId, subcategoryId) {
-                Suggest.forNote(data, kind, note).filter { !(it.categoryId == categoryId && it.subcategoryId == subcategoryId) }
-            }
-            AnimatedVisibility(suggestions.isNotEmpty() && !isFeeForm) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.suggestions), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        suggestions.forEach { hit ->
-                            val c = data.categoryById[hit.categoryId]
-                            val s = hit.subcategoryId?.let { data.subcategoryById[it] }
-                            SuggestionChip(
-                                onClick = {
-                                    note = hit.note
-                                    categoryId = hit.categoryId
-                                    subcategoryId = hit.subcategoryId
-                                    if (!splitting) hit.accountId?.takeIf { id -> accounts.any { it.id == id } }?.let { accountId = it }
-                                },
-                                label = {
-                                    Text(
-                                        "${hit.note} · ${c?.displayName(ctx) ?: ""}" + (s?.let { " › ${it.label(ctx)}" } ?: ""),
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    )
-                                },
-                                icon = { Icon(CategoryIcons.get(c?.icon), null, Modifier.size(18.dp), tint = Color(c?.color ?: 0xFF9E9E9E.toInt())) },
+                if (kind == TxKind.TRANSFER) {
+                    FieldLabel(stringResource(R.string.transfer_from_title))
+                    AccountTiles(accounts, accountId) { accountId = it }
+                    FieldLabel(stringResource(R.string.transfer_to_title))
+                    AccountTiles(accounts, toAccountId) { toAccountId = it }
+                    MoneyField(feeText, stringResource(R.string.fee), Money.symbol(currency)) { feeText = it }
+                    if (crossCurrency) {
+                        MoneyField(receivedText, stringResource(R.string.received_amount), Money.symbol(toCurrency)) { receivedText = it }
+                        val received = Money.parse(receivedText)
+                        if (amount != null && amount > 0 && received != null && received > 0) {
+                            val implied = received.toDouble() / amount
+                            Text(
+                                stringResource(R.string.implied_rate, "1 ${Money.symbol(currency)} = ${rateToInput(implied)} ${Money.symbol(toCurrency)}"),
+                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            app.wallettracker.ui.SwitchRow(stringResource(R.string.use_rate_for_totals), Icons.Rounded.Calculate, updateRate) { updateRate = it }
+                        }
+                    }
+                } else {
+                    FieldLabel(stringResource(if (kind == TxKind.INCOME) R.string.income_to_title else R.string.paid_with))
+                    // Split between accounts (switched on in "Opzioni aggiuntive"): one amount per account, here.
+                    if (splitting) SplitEditor(accounts, splitTexts, amount ?: 0L, currency)
+                    else AccountTiles(accounts, accountId) { accountId = it }
+                }
+
+                FieldLabel(stringResource(R.string.date))
+                DateTiles(date, onPick = { date = it }, onCalendar = { pickDate = true })
+
+                if (kind != TxKind.TRANSFER) {
+                    // The city with the country's box next to it, then the store (the user's design).
+                    FieldLabel(stringResource(R.string.place_where))
+                    app.wallettracker.ui.CityCountryRow(
+                        data, PlaceValue(city, country, online),
+                        onPlace = { city = it.city; country = it.country; online = it.online },
+                        onCountryChosen = { vm.setLastCountry(it) },
+                    )
+                    app.wallettracker.ui.StoreField(data, place, categoryId, subcategoryId, onChange = { place = it }) { picked ->
+                        // A store used before brings its city, country and "online", unless a city is already there.
+                        if (city.isBlank()) app.wallettracker.ui.storeHome(data, picked)?.let { home ->
+                            city = home.city
+                            country = home.country.ifBlank { country }
+                            online = home.online || online
+                            if (home.country.isNotBlank()) vm.setLastCountry(home.country)
                         }
                     }
                 }
             }
+            if (kind == TxKind.TRANSFER) noteField()
 
-            // Repays a credit/debt: shown right before "Save", with what will happen to it.
-            if (kind != TxKind.TRANSFER) {
-                DebtSection(data, debtId, existing?.id, amount ?: 0L, currency, onPick = { pickDebt = true }, onClear = { debtId = null })
-            }
+            if (optionsAvailable) MoreOptionsButton(stringResource(R.string.more_options), inUse.joinToString(" · ").ifEmpty { null }, inUse.size) { showOptions = true }
 
             if (showErrors && problem != null) {
                 Text(stringResource(problem), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
@@ -698,28 +620,109 @@ fun EditTransactionScreen(
     }
 
     if (pickDebt) {
-        DebtPickerSheet(data, kind, onDismiss = { pickDebt = false }) { id -> pickDebt = false; applyDebt(id) }
+        DebtPickerSheet(data, kind, onDismiss = { pickDebt = false }, onNone = if (debtId != null) ({ debtId = null; pickDebt = false }) else null) { id -> pickDebt = false; applyDebt(id) }
     }
 
     if (pickLink) {
-        LinkPickerSheet(data, exclude = existing?.id, onDismiss = { pickLink = false }) { parentId, k ->
+        val linked = linkedTo?.let { data.txnById[it] }?.takeIf { it.id != existing?.id } != null && link != null
+        LinkPickerSheet(
+            data, exclude = existing?.id, current = if (linked) link else null,
+            onDismiss = { pickLink = false }, onUnlink = { linkedTo = null; link = null; pickLink = false },
+        ) { parentId, k ->
             pickLink = false
             applyLink(parentId, k)
         }
     }
 
-    if (pickRefundDate) {
-        val state = rememberDatePickerState(initialSelectedDateMillis = (refundDate ?: date) * 86_400_000L)
-        DatePickerDialog(
-            onDismissRequest = { pickRefundDate = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    state.selectedDateMillis?.let { refundDate = it / 86_400_000L }
-                    pickRefundDate = false
-                }) { Text(stringResource(R.string.ok)) }
-            },
-            dismissButton = { TextButton(onClick = { pickRefundDate = false }) { Text(stringResource(R.string.cancel)) } },
-        ) { DatePicker(state) }
+    // "Opzioni aggiuntive": one short list, every option the same slim row (name, what's chosen, an arrow or a
+    // switch); each opens its own small list. The user's wish, 6 Dec 2026, after big tiles and groups made it a mess.
+    if (showOptions) OptionsSheet(onDismiss = { showOptions = false }) {
+        val isTransfer = kind == TxKind.TRANSFER
+        val none = stringResource(R.string.extra_none)
+        val privacy = app.wallettracker.ui.theme.LocalPrivacy.current
+        val trip = tripId?.let { data.tripById[it] }
+        OptionRow(Icons.Rounded.Luggage, stringResource(R.string.trip_row), trip?.name ?: none, onClick = { pickTrip = true }, valueStrong = trip != null)
+        if (!isTransfer) {
+            val via = viaId?.let { id -> data.platforms.firstOrNull { it.id == id }?.name }
+            OptionRow(Icons.Rounded.SyncAlt, stringResource(R.string.via_row), via ?: none, onClick = { pickVia = true }, valueStrong = via != null)
+            if (showExtras) {
+                val fee = extraCents?.takeIf { it > 0 }
+                OptionRow(
+                    Icons.Rounded.Percent, stringResource(R.string.fee_row),
+                    fee?.let { formatMoney(it, currency, privacy) + (if (!extraTyped) " · ${app.wallettracker.ui.percentText(extraPct / 10.0)}%" else "") } ?: stringResource(R.string.none_f),
+                    onClick = { editFee = true }, valueStrong = fee != null,
+                )
+                val refund = refundCents?.takeIf { it > 0 }
+                OptionRow(Icons.AutoMirrored.Rounded.Undo, stringResource(R.string.refund_row), refund?.let { formatMoney(it, currency, privacy) } ?: none, onClick = { editRefund = true }, valueStrong = refund != null)
+            }
+            OptionSwitchRow(Icons.Rounded.Language, stringResource(R.string.place_bought_online), online) { online = it }
+            if (kind == TxKind.EXPENSE) {
+                // One bill, several categories (e.g. a club: ticket, drinks and food on the same bill): the parts open under it.
+                OptionSwitchRow(Icons.Rounded.PieChart, stringResource(R.string.parts_toggle), catSplit) { on -> catSplit = on; if (on && partRows.isEmpty()) partRows.add(PartRow()) }
+                if (catSplitting) Box(Modifier.padding(start = 8.dp, top = 8.dp, bottom = 12.dp)) {
+                    PartsEditor(data, categories, partRows, firstShare, amount ?: 0L, currency, categoryId, subcategoryId, showErrors)
+                }
+                // The amounts per account go where the accounts are, on the page.
+                if (accounts.size >= 2) OptionSwitchRow(Icons.AutoMirrored.Rounded.CallSplit, stringResource(R.string.split_toggle), split) { split = it }
+            }
+            val parent = linkedTo?.let { data.txnById[it] }?.takeIf { it.id != existing?.id && link != null }
+            OptionRow(
+                Icons.Rounded.Link, stringResource(R.string.link_add_title),
+                parent?.let { stringResource(if (link == app.wallettracker.data.LinkKind.FEE) R.string.link_fee_of else R.string.link_refund_of) + " " + txTitle(data, it) } ?: none,
+                onClick = { pickLink = true }, valueStrong = parent != null,
+            )
+            val debt = debtId?.let { id -> data.debts.firstOrNull { it.id == id } }
+            if (debt != null || data.openDebts.isNotEmpty()) {
+                OptionRow(
+                    Icons.Rounded.Handshake, stringResource(R.string.debt_repay_title),
+                    debt?.let { d -> data.personById[d.personId]?.name ?: "?" } ?: none,
+                    onClick = { pickDebt = true }, valueStrong = debt != null,
+                )
+                if (debt != null) DebtNote(data, debt, existing?.id, amount ?: 0L, currency)
+            }
+        }
+    }
+    if (pickTrip) TripPickerSheet(data, tripId, date, onDismiss = { pickTrip = false }, onNew = { newTrip = true }) { tripId = it; tripTouched = true; pickTrip = false }
+    if (newTrip) NewTripDialog(date, onDismiss = { newTrip = false }) { name, from, to ->
+        newTrip = false
+        pickTrip = false
+        scope.launch {
+            tripId = vm.saveTrip(app.wallettracker.data.Trip(name = name, startDate = from, endDate = to, currency = currency))
+            tripTouched = true
+        }
+    }
+    if (pickVia) PlatformPickerSheet(data.platforms, viaId, onDismiss = { pickVia = false }, onAdd = { addingPlatform = true }) { viaId = it; pickVia = false }
+    if (addingPlatform) AddPlatformDialog(onDismiss = { addingPlatform = false }) { name -> addingPlatform = false; pickVia = false; scope.launch { viaId = vm.addPlatform(name) } }
+    if (editFee) {
+        val payAcc = accountId?.let { data.accountById[it] }
+        val isFee = hasFee
+        FeeSheet(
+            currentText = if (isFee) (if (!extraTyped) (if (autoFee > 0) Money.toInput(autoFee) else "") else extraText) else null,
+            currentPct = if (isFee && !extraTyped) extraPct else null,
+            cardPct = payAcc?.foreignFeePct ?: 0.0, purchase = amount ?: 0L, currency = currency,
+            onDismiss = { editFee = false },
+            onRemove = if (isFee) ({ setFee(false); editFee = false }) else null,
+        ) { pct, text ->
+            setFee(true)
+            if (pct != null) { extraTyped = false; extraPct = pct } else { extraTyped = true; extraText = text }
+            editFee = false
+        }
+    }
+    if (editRefund) {
+        val isRefund = hasRefund
+        RefundSheet(
+            currentText = if (isRefund) refundText else "", account = refundAccountId ?: accountId, day = refundDate ?: date, note = if (isRefund) refundNote else "",
+            accounts = accounts, purchase = amount ?: 0L, currency = currency,
+            onDismiss = { editRefund = false },
+            onRemove = if (isRefund) ({ hasRefund = false; editRefund = false }) else null,
+        ) { text, acc, day, who ->
+            hasRefund = true
+            refundText = text
+            refundAccountId = acc
+            refundDate = day.takeIf { it != date }
+            refundNote = who
+            editRefund = false
+        }
     }
 
     if (pickDate) {
@@ -861,16 +864,62 @@ private fun CategoryGrid(categories: List<Category>, selected: Long?, onSelect: 
     }
 }
 
+/** The accounts as tiles, two per row, all the same size (the user's choice: tidy, not left lying around). */
 @Composable
-private fun AccountChips(accounts: List<Account>, selected: Long?, onSelect: (Long) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        accounts.forEach { a ->
-            FilterChip(
-                selected = selected == a.id,
-                onClick = { onSelect(a.id) },
-                label = { Text(a.name) },
-                leadingIcon = { ColorDot(Color(a.color)) },
-            )
+private fun AccountTiles(accounts: List<Account>, selected: Long?, onSelect: (Long) -> Unit) {
+    ChoiceTiles(accounts, 2, isSelected = { it.id == selected }, onClick = { onSelect(it.id) }, centered = false) { a ->
+        ColorDot(Color(a.color))
+        Spacer(Modifier.width(10.dp))
+        TileText(a.name, weighted = true)
+    }
+}
+
+/** The day: "Oggi", or another day from the calendar (that tile then shows it). No "Ieri" (the user's choice). */
+@Composable
+private fun DateTiles(date: Long, onPick: (Long) -> Unit, onCalendar: () -> Unit) {
+    val today = LocalDate.now().toEpochDay()
+    ChoiceTiles(listOf(today, MORE), 2, isSelected = { if (it == MORE) date != today else it == date }, onClick = { if (it == MORE) onCalendar() else onPick(it) }) { d ->
+        if (d == today) TileText(stringResource(R.string.today))
+        else {
+            Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            TileText(if (date != today) Dates.short(date) else stringResource(R.string.date_other), weighted = true)
+        }
+    }
+}
+
+/**
+ * The description (a field, as before), and under it entries with a similar description: one tap fills in
+ * their category, sub-category and account. The suggestions are tiles like every other choice.
+ */
+@Composable
+private fun NoteField(data: app.wallettracker.data.AppData, note: String, onNote: (String) -> Unit, suggestions: List<Suggest.Hit>, onSuggestion: (Suggest.Hit) -> Unit) {
+    val ctx = LocalContext.current
+    OutlinedTextField(
+        value = note,
+        onValueChange = onNote,
+        label = { Text(stringResource(R.string.note)) },
+        placeholder = { Text(stringResource(R.string.note_hint)) },
+        leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Notes, null) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+        shape = WShape.field,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+    )
+    AnimatedVisibility(suggestions.isNotEmpty()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.suggestions), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
+            ChoiceTiles(suggestions, 1, isSelected = { false }, onClick = onSuggestion, centered = false) { hit ->
+                val c = data.categoryById[hit.categoryId]
+                val s = hit.subcategoryId?.let { data.subcategoryById[it] }
+                Icon(CategoryIcons.get(c?.icon), null, Modifier.size(18.dp), tint = Color(c?.color ?: 0xFF9E9E9E.toInt()))
+                Spacer(Modifier.width(10.dp))
+                TileText("${hit.note} · ${c?.displayName(ctx) ?: ""}" + (s?.let { " › ${it.label(ctx)}" } ?: ""), weighted = true)
+            }
         }
     }
 }
@@ -887,28 +936,6 @@ private fun MoneyField(text: String, label: String, symbol: String, onChange: (S
         modifier = Modifier.fillMaxWidth(),
         shape = WShape.field,
     )
-}
-
-/** A card-like switch for "split between accounts", visually distinct from the account chips. */
-@Composable
-private fun SplitToggle(on: Boolean, onChange: (Boolean) -> Unit) {
-    Surface(
-        onClick = { onChange(!on) },
-        shape = WShape.card,
-        color = if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(if (on) 2.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.AutoMirrored.Rounded.CallSplit, null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.split_toggle), fontWeight = FontWeight.SemiBold)
-                Text(stringResource(R.string.split_toggle_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Switch(checked = on, onCheckedChange = onChange)
-        }
-    }
 }
 
 /**
@@ -973,28 +1000,6 @@ private fun SplitEditor(
 
 /** One more category of a bill divided into categories (the first one is the category chosen above). */
 private data class PartRow(val categoryId: Long? = null, val subcategoryId: Long? = null, val text: String = "")
-
-/** "Divide into several categories": same look as the split-across-accounts switch. */
-@Composable
-private fun CategorySplitToggle(on: Boolean, onChange: (Boolean) -> Unit) {
-    Surface(
-        onClick = { onChange(!on) },
-        shape = WShape.card,
-        color = if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(if (on) 2.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.PieChart, null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.parts_toggle), fontWeight = FontWeight.SemiBold)
-                Text(stringResource(R.string.parts_toggle_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Switch(checked = on, onCheckedChange = onChange)
-        }
-    }
-}
 
 /**
  * The other categories of the bill, each with its amount; the first category (chosen above) gets
@@ -1066,97 +1071,30 @@ private fun PartsEditor(
     }
 }
 
-/** The trip of an entry: "✈ Weekend ✕", or a button to put it in one (a sheet with the trips). */
-@Composable
-private fun TripField(data: app.wallettracker.data.AppData, tripId: Long?, day: Long, onChange: (Long?) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    val trip = tripId?.let { data.tripById[it] }
-    if (trip != null) {
-        InputChip(
-            selected = true, onClick = { open = true },
-            label = { Text(trip.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            leadingIcon = { Icon(Icons.Rounded.Luggage, null, Modifier.size(18.dp)) },
-            trailingIcon = { Icon(Icons.Rounded.Close, stringResource(R.string.trip_remove), Modifier.size(18.dp).clickable { onChange(null) }) },
-        )
-    } else {
-        AssistChip(
-            onClick = { open = true },
-            label = { Text(stringResource(R.string.trip_add_to)) },
-            leadingIcon = { Icon(Icons.Rounded.Luggage, null, Modifier.size(18.dp)) },
-        )
-    }
-    if (open) TripPickerSheet(data, tripId, day, onDismiss = { open = false }) { onChange(it); open = false }
-}
 // ---------------------------------------------------------------- linked fee / refund
 
-/** Short description of an entry, for the link card and picker: "Pub · 20 nov 2026 · −7,99 €". */
+/** What an entry is, in a few words: its store, else its sub-category or category, else its description. */
 @Composable
-private fun shortLabel(data: app.wallettracker.data.AppData, t: app.wallettracker.data.Txn): String {
+private fun txTitle(data: app.wallettracker.data.AppData, t: app.wallettracker.data.Txn): String {
     val ctx = LocalContext.current
-    val what = t.note.trim().ifEmpty {
-        t.subcategoryId?.let { data.subcategoryById[it]?.label(ctx) } ?: t.categoryId?.let { data.categoryById[it]?.displayName(ctx) } ?: kindLabel(ctx, t.kind)
-    }
-    return "$what · ${Dates.short(t.date)} · ${formatMoney(t.amount, data.currencyOf(t), app.wallettracker.ui.theme.LocalPrivacy.current)}"
+    return t.place.trim().ifEmpty {
+        t.subcategoryId?.let { data.subcategoryById[it]?.label(ctx) } ?: t.categoryId?.let { data.categoryById[it]?.displayName(ctx) } ?: ""
+    }.ifEmpty { t.note.trim() }.ifEmpty { kindLabel(ctx, t.kind) }
 }
 
 /**
- * "Collegato a": nothing yet -> a button to link it; linked -> the other entry, a way to unlink, and
- * (for a fee) one-tap amounts: 1%, 1.5%, 2% of that purchase.
+ * "Collega a un altro movimento": first whether this entry is that purchase's fee or its refund, then the purchases
+ * shown as in Movimenti (same rows, under their day), newest first, searchable. "Scollega" when already linked.
  */
-@Composable
-private fun LinkSection(
-    data: app.wallettracker.data.AppData, selfId: Long?, linkedTo: Long?, link: app.wallettracker.data.LinkKind?,
-    onPick: () -> Unit, onClear: () -> Unit, onAmount: (Long) -> Unit,
-) {
-    val parent = linkedTo?.let { data.txnById[it] }?.takeIf { it.id != selfId }
-    if (parent == null || link == null) {
-        TextButton(onClick = onPick) {
-            Icon(Icons.Rounded.Link, null, Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.link_add))
-        }
-        return
-    }
-    androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = WShape.card, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 12.dp, end = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Link, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        stringResource(if (link == app.wallettracker.data.LinkKind.FEE) R.string.link_fee_of else R.string.link_refund_of),
-                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
-                    )
-                    Text(shortLabel(data, parent), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-                IconButton(onClick = onClear) { Icon(Icons.Rounded.Close, stringResource(R.string.link_remove)) }
-            }
-            if (link == app.wallettracker.data.LinkKind.FEE) {
-                val privacy = app.wallettracker.ui.theme.LocalPrivacy.current
-                val cur = data.currencyOf(parent)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(10, 15, 20).forEach { tenths -> // 1%, 1.5%, 2%
-                        val cents = (parent.amount * tenths + 500) / 1000
-                        androidx.compose.material3.AssistChip(
-                            onClick = { onAmount(cents) },
-                            label = { Text("${app.wallettracker.ui.percentText(tenths / 10.0)}% · ${formatMoney(cents, cur, privacy)}") },
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Choose the entry this one belongs to, and whether it's its fee or its refund. Newest first, searchable. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LinkPickerSheet(
-    data: app.wallettracker.data.AppData, exclude: Long?, onDismiss: () -> Unit,
+    data: app.wallettracker.data.AppData, exclude: Long?, current: app.wallettracker.data.LinkKind?,
+    onDismiss: () -> Unit, onUnlink: () -> Unit,
     onPick: (Long, app.wallettracker.data.LinkKind) -> Unit,
 ) {
     val ctx = LocalContext.current
-    var k by remember { mutableStateOf(app.wallettracker.data.LinkKind.FEE) }
+    var k by remember { mutableStateOf(current ?: app.wallettracker.data.LinkKind.FEE) }
     var query by remember { mutableStateOf("") }
     val candidates = remember(data, query) {
         val q = query.trim()
@@ -1170,28 +1108,29 @@ private fun LinkPickerSheet(
             }
             .take(60).toList()
     }
+    val byDay = remember(candidates) { candidates.groupBy { it.date }.toList().sortedByDescending { it.first } }
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.85f).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.link_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            val kinds = listOf(app.wallettracker.data.LinkKind.FEE to R.string.link_kind_fee, app.wallettracker.data.LinkKind.REFUND to R.string.link_kind_refund)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                kinds.forEachIndexed { i, (kk, label) ->
-                    SegmentedButton(selected = k == kk, onClick = { k = kk }, shape = SegmentedButtonDefaults.itemShape(i, kinds.size, WShape.segment)) { Text(stringResource(label)) }
-                }
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.9f).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.link_add_title), style = MaterialTheme.typography.titleLarge)
+            if (current != null) app.wallettracker.ui.ListChoiceRow(Icons.Rounded.Close, stringResource(R.string.link_remove), false, accent = true, onClick = onUnlink)
+            // What this entry is for the purchase picked below.
+            ChoiceTiles(listOf(app.wallettracker.data.LinkKind.FEE, app.wallettracker.data.LinkKind.REFUND), 2, isSelected = { it == k }, onClick = { k = it }) { kk ->
+                TileText(stringResource(if (kk == app.wallettracker.data.LinkKind.FEE) R.string.link_kind_fee else R.string.link_kind_refund), weighted = true)
             }
             OutlinedTextField(
                 value = query, onValueChange = { query = it }, singleLine = true, shape = WShape.field, modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text(stringResource(R.string.search_hint)) }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                placeholder = { Text(stringResource(R.string.link_search_hint)) }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
             )
-            androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth()) {
-                items(candidates.size) { i ->
-                    val t = candidates[i]
-                    Text(
-                        shortLabel(data, t),
-                        Modifier.fillMaxWidth().clip(WShape.small).clickable { onPick(t.id, k) }.padding(vertical = 14.dp, horizontal = 8.dp),
-                        style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    )
-                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
+                byDay.forEach { (day, list) ->
+                    item(key = "d$day") {
+                        Text(
+                            Dates.dayHeader(ctx, day).let { h -> if (h.any { it.isDigit() }) h else "$h · ${Dates.short(day)}" },
+                            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 10.dp, bottom = 2.dp, start = 4.dp),
+                        )
+                    }
+                    items(list, key = { it.id }) { t -> app.wallettracker.ui.TxRow(t, data, onClick = { onPick(t.id, k) }, verticalPadding = 10.dp) }
                 }
             }
         }
@@ -1200,59 +1139,175 @@ private fun LinkPickerSheet(
 
 // ---------------------------------------------------------------- payment platforms
 
+/** A tile that isn't an item ("Tutti i viaggi…", "Aggiungi"). */
+private const val MORE = -1L
+
 /**
- * "Tramite": PayPal, Wise… (only passing the money on). Tap to choose / un-choose; "+" adds one on the
- * spot; the pencil lets you delete them (entries keep their account, just without "through").
+ * "Opzioni aggiuntive": a menu from the bottom with what's used less often, one slim row per option. The number pad
+ * opens inside it (the amounts of a bill divided into categories).
  */
 @Composable
-private fun PlatformChips(vm: AppViewModel, platforms: List<app.wallettracker.data.Platform>, viaId: Long?, onChange: (Long?) -> Unit) {
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var adding by remember { mutableStateOf(false) }
-    var managing by remember { mutableStateOf(false) }
-    FieldLabel(stringResource(R.string.via_optional))
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        platforms.forEach { p ->
-            FilterChip(
-                selected = viaId == p.id,
-                onClick = { onChange(if (viaId == p.id) null else p.id) },
-                label = { Text(p.name) },
-                leadingIcon = { Icon(Icons.Rounded.SyncAlt, null, Modifier.size(18.dp)) },
-            )
-        }
-        androidx.compose.material3.AssistChip(
-            onClick = { adding = true },
-            label = { Text(if (platforms.isEmpty()) stringResource(R.string.via_add_first) else stringResource(R.string.via_add)) },
-            leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) },
-        )
-        if (platforms.isNotEmpty()) {
-            IconButton(onClick = { managing = true }) { Icon(Icons.Rounded.Edit, stringResource(R.string.via_manage)) }
+private fun OptionsSheet(onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    SmallSheet(stringResource(R.string.more_options), onDismiss) {
+        content()
+        Spacer(Modifier.height(16.dp))
+        Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth().height(52.dp), shape = WShape.button) { Text(stringResource(R.string.done)) }
+    }
+}
+
+/** A sheet from the bottom with a title; it scrolls, and the number pad opens inside it. */
+@Composable
+private fun SmallSheet(title: String, onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        app.wallettracker.ui.InlineKeypad {
+            Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 16.dp)) {
+                Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 8.dp))
+                content()
+            }
         }
     }
-    if (adding) {
-        var name by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { adding = false },
-            title = { Text(stringResource(R.string.via_new)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = name, onValueChange = { name = it }, singleLine = true, shape = WShape.field, modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.name)) }, placeholder = { Text("PayPal, Wise, Satispay…") },
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                    )
-                    Text(stringResource(R.string.via_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            },
+}
+
+/** "Pagato tramite": none, the platforms, or a new one. Deleting them is in Settings → Payment platforms. */
+@Composable
+private fun PlatformPickerSheet(platforms: List<app.wallettracker.data.Platform>, viaId: Long?, onDismiss: () -> Unit, onAdd: () -> Unit, onPick: (Long?) -> Unit) {
+    SmallSheet(stringResource(R.string.via_row), onDismiss) {
+        app.wallettracker.ui.ListChoiceRow(Icons.Rounded.Close, stringResource(R.string.extra_none), viaId == null) { onPick(null) }
+        platforms.forEach { p -> app.wallettracker.ui.ListChoiceRow(Icons.Rounded.SyncAlt, p.name, viaId == p.id) { onPick(p.id) } }
+        app.wallettracker.ui.ListChoiceRow(Icons.Rounded.Add, stringResource(R.string.via_add_new), false, accent = true, onClick = onAdd)
+    }
+}
+
+/** Two buttons at the bottom of a small sheet: "Togli" (when there's something to take away) and "OK". */
+@Composable
+private fun SheetButtons(onRemove: (() -> Unit)?, okEnabled: Boolean, onOk: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (onRemove != null) androidx.compose.material3.OutlinedButton(onClick = onRemove, modifier = Modifier.weight(1f).height(52.dp), shape = WShape.button) { Text(stringResource(R.string.remove_it)) }
+        Button(onClick = onOk, enabled = okEnabled, modifier = Modifier.weight(1f).height(52.dp), shape = WShape.button) { Text(stringResource(R.string.ok)) }
+    }
+}
+
+/**
+ * "Commissione pagata": what the bank or the card charged on top of this payment. One tap on a % (the card's own
+ * first, if it has one) or the amount typed; saved with the payment, in the Commissioni category.
+ */
+@Composable
+private fun FeeSheet(
+    currentText: String?, currentPct: Int?, cardPct: Double, purchase: Long, currency: String,
+    onDismiss: () -> Unit, onRemove: (() -> Unit)?, onConfirm: (pct: Int?, text: String) -> Unit,
+) {
+    val cardTenths = cardPct.takeIf { it > 0 }?.let { kotlin.math.round(it * 10).toInt() }
+    val pcts = (listOfNotNull(cardTenths) + listOf(10, 15, 20)).distinct()
+    fun of(p: Int) = Money.toInput((purchase * p + 500) / 1000)
+    var pct by remember { mutableStateOf(if (currentText != null) currentPct else cardTenths ?: 10) }
+    var text by remember { mutableStateOf(currentText ?: (pct?.let { of(it) } ?: "")) }
+    SmallSheet(stringResource(R.string.fee_row), onDismiss) {
+        Text(stringResource(R.string.fee_sheet_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 12.dp))
+        MoneyField(text, stringResource(R.string.extra_fee_amount), Money.symbol(currency)) { text = it; pct = null }
+        Spacer(Modifier.height(10.dp))
+        ChoiceTiles(pcts, pcts.size, isSelected = { it == pct }, onClick = { p -> pct = p; text = of(p) }) { p -> TileText("${app.wallettracker.ui.percentText(p / 10.0)}%") }
+        SheetButtons(onRemove, okEnabled = (Money.parse(text) ?: 0L) > 0L) { onConfirm(pct, text) }
+    }
+}
+
+/** "Rimborso ricevuto": money of this payment that came back; how much, on which account, which day, from whom. */
+@Composable
+private fun RefundSheet(
+    currentText: String, account: Long?, day: Long, note: String, accounts: List<Account>, purchase: Long, currency: String,
+    onDismiss: () -> Unit, onRemove: (() -> Unit)?, onConfirm: (text: String, account: Long?, day: Long, note: String) -> Unit,
+) {
+    var text by remember { mutableStateOf(currentText) }
+    var acc by remember { mutableStateOf(account) }
+    var d by remember { mutableLongStateOf(day) }
+    var who by remember { mutableStateOf(note) }
+    var picking by remember { mutableStateOf(false) }
+    SmallSheet(stringResource(R.string.refund_row), onDismiss) {
+        Text(stringResource(R.string.refund_sheet_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 12.dp))
+        MoneyField(text, stringResource(R.string.extra_refund_amount), Money.symbol(currency)) { text = it }
+        Spacer(Modifier.height(10.dp))
+        ChoiceTiles(listOf(100, 50), 2, isSelected = { Money.parse(text) == purchase * it / 100 && purchase > 0 }, onClick = { p -> text = Money.toInput(purchase * p / 100) }) { p -> TileText(stringResource(if (p == 100) R.string.refund_all else R.string.refund_half)) }
+        Spacer(Modifier.height(14.dp))
+        FieldLabel(stringResource(R.string.extra_refund_to))
+        Spacer(Modifier.height(8.dp))
+        AccountTiles(accounts, acc) { acc = it }
+        Spacer(Modifier.height(12.dp))
+        app.wallettracker.ui.PickerField(stringResource(R.string.date), Dates.short(d), "", null, false, icon = Icons.Rounded.CalendarMonth) { picking = true }
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = who, onValueChange = { who = it }, singleLine = true, shape = WShape.field, modifier = Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.extra_refund_note)) }, placeholder = { Text(stringResource(R.string.extra_refund_note_hint)) },
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        )
+        SheetButtons(onRemove, okEnabled = (Money.parse(text) ?: 0L) > 0L) { onConfirm(text, acc, d, who.trim()) }
+    }
+    if (picking) {
+        val state = rememberDatePickerState(initialSelectedDateMillis = d * 86_400_000L)
+        DatePickerDialog(
+            onDismissRequest = { picking = false },
+            confirmButton = { TextButton(onClick = { state.selectedDateMillis?.let { d = it / 86_400_000L }; picking = false }) { Text(stringResource(R.string.ok)) } },
+            dismissButton = { TextButton(onClick = { picking = false }) { Text(stringResource(R.string.cancel)) } },
+        ) { DatePicker(state) }
+    }
+}
+
+/** A trip made on the spot from the entry (name and days; the rest can be added later from Grafici → Viaggi). */
+@Composable
+private fun NewTripDialog(day: Long, onDismiss: () -> Unit, onCreate: (name: String, from: Long, to: Long) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var from by remember { mutableLongStateOf(day) }
+    var to by remember { mutableLongStateOf(day) }
+    var picking by remember { mutableStateOf(0) } // 1 = from, 2 = to
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.trip_new)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = name, onValueChange = { name = it }, singleLine = true, shape = WShape.field, modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.name)) }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                )
+                app.wallettracker.ui.PickerField(stringResource(R.string.trip_from), Dates.short(from), "", null, false, icon = Icons.Rounded.CalendarMonth) { picking = 1 }
+                app.wallettracker.ui.PickerField(stringResource(R.string.trip_to), Dates.short(to), "", null, to < from, icon = Icons.Rounded.CalendarMonth) { picking = 2 }
+            }
+        },
+        confirmButton = { TextButton(enabled = name.isNotBlank() && to >= from, onClick = { onCreate(name.trim(), from, to) }) { Text(stringResource(R.string.create)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+    if (picking != 0) {
+        val state = rememberDatePickerState(initialSelectedDateMillis = (if (picking == 1) from else to) * 86_400_000L)
+        DatePickerDialog(
+            onDismissRequest = { picking = 0 },
             confirmButton = {
-                TextButton(enabled = name.isNotBlank(), onClick = {
-                    adding = false
-                    scope.launch { onChange(vm.addPlatform(name)) }
-                }) { Text(stringResource(R.string.create)) }
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let { v -> val dd = v / 86_400_000L; if (picking == 1) { from = dd; if (to < dd) to = dd } else to = dd }
+                    picking = 0
+                }) { Text(stringResource(R.string.ok)) }
             },
-            dismissButton = { TextButton(onClick = { adding = false }) { Text(stringResource(R.string.cancel)) } },
-        )
+            dismissButton = { TextButton(onClick = { picking = 0 }) { Text(stringResource(R.string.cancel)) } },
+        ) { DatePicker(state) }
     }
-    if (managing) PlatformsDialog(vm, platforms) { managing = false }
+}
+
+/** A new payment platform, made on the spot (deleting them is in Settings → Payment platforms). */
+@Composable
+private fun AddPlatformDialog(onDismiss: () -> Unit, onCreate: (String) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.via_new)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = name, onValueChange = { name = it }, singleLine = true, shape = WShape.field, modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.name)) }, placeholder = { Text("PayPal, Wise, Satispay…") },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                )
+                Text(stringResource(R.string.via_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onCreate(name) }) { Text(stringResource(R.string.create)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 /** Delete payment platforms (also used in Settings). Asks before deleting. */
@@ -1303,16 +1358,11 @@ fun PlatformsDialog(vm: AppViewModel, platforms: List<app.wallettracker.data.Pla
 // ---------------------------------------------------------------- repaying a credit / debt
 
 /**
- * "Salda un credito o debito": nothing chosen -> a button; chosen -> who and what's left, and a clear
- * message of what saving will do (it leaves "Crediti e debiti", or how much will still be due).
+ * Under the "Salda un credito o un debito" row, once one is chosen: what's still due and what saving will do
+ * (it leaves "Crediti e debiti", or how much will still be due).
  */
 @Composable
-private fun DebtSection(
-    data: app.wallettracker.data.AppData, debtId: Long?, selfId: Long?, amount: Long, currency: String,
-    onPick: () -> Unit, onClear: () -> Unit,
-) {
-    // Nothing chosen: the big "Salda un credito o debito" button is with the other links, higher up.
-    val d = debtId?.let { id -> data.debts.firstOrNull { it.id == id } } ?: return
+private fun DebtNote(data: app.wallettracker.data.AppData, d: app.wallettracker.data.Debt, selfId: Long?, amount: Long, currency: String) {
     val privacy = app.wallettracker.ui.theme.LocalPrivacy.current
     val who = data.personById[d.personId]?.name ?: "?"
     // What's still due without this entry (when editing it, its own amount is not counted twice).
@@ -1320,31 +1370,25 @@ private fun DebtSection(
     val inDebtCurrency = if (currency == d.currency) amount else data.fx.fromMain(data.fx.toMain(amount, currency), d.currency)
     val left = (before - inDebtCurrency).coerceAtLeast(0)
     val owesMe = d.direction == app.wallettracker.data.DebtDirection.OWED_TO_ME
-    androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = WShape.card, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(start = 16.dp, top = 10.dp, bottom = 14.dp, end = 4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Handshake, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    stringResource(if (owesMe) R.string.debt_repay_from else R.string.debt_repay_to, who) + " · " + formatMoney(before, d.currency, privacy),
-                    Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-                IconButton(onClick = onClear) { Icon(Icons.Rounded.Close, stringResource(R.string.link_remove), tint = MaterialTheme.colorScheme.onPrimaryContainer) }
-            }
-            Text(
-                if (left == 0L) stringResource(R.string.debt_save_closes, who)
-                else stringResource(if (owesMe) R.string.debt_save_left_owed else R.string.debt_save_left_owe, who, formatMoney(left, d.currency, privacy)),
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.padding(end = 12.dp),
-            )
-        }
-    }
+    Text(
+        stringResource(if (owesMe) R.string.debt_repay_from else R.string.debt_repay_to, who) + " · " + formatMoney(before, d.currency, privacy) + ". " +
+            (if (left == 0L) stringResource(R.string.debt_save_closes, who)
+            else stringResource(if (owesMe) R.string.debt_save_left_owed else R.string.debt_save_left_owe, who, formatMoney(left, d.currency, privacy))),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 42.dp, top = 6.dp, bottom = 8.dp),
+    )
 }
 
-/** Open credits (for money coming in) or debts (for money going out), to say this entry repays one. */
+/** Open credits (for money coming in) or debts (for money going out), to say this entry repays one; "Nessuno" when one is chosen. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DebtPickerSheet(data: app.wallettracker.data.AppData, kind: TxKind, onDismiss: () -> Unit, onPick: (Long) -> Unit) {
-    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) { DebtPickerList(data, kind, onPick) }
+private fun DebtPickerSheet(data: app.wallettracker.data.AppData, kind: TxKind, onDismiss: () -> Unit, onNone: (() -> Unit)? = null, onPick: (Long) -> Unit) {
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
+        if (onNone != null) Box(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) {
+            app.wallettracker.ui.ListChoiceRow(Icons.Rounded.Close, stringResource(R.string.extra_none), false, accent = true, onClick = onNone)
+        }
+        DebtPickerList(data, kind, onPick)
+    }
 }
 
 /** The list inside the sheet: one line per open credit (or debt). */
@@ -1390,30 +1434,6 @@ internal fun DebtPickerList(data: app.wallettracker.data.AppData, kind: TxKind, 
 
 // ---------------------------------------------------------------- big link buttons, locked fee, fee/refund here
 
-/** A big, obviously tappable button with an icon, a title and one line saying what it does. */
-@Composable
-private fun ActionCard(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = WShape.card,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                Icon(icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.primary)
-        }
-    }
-}
-
 /** A fee's category, account, platform and day: the purchase's, shown with a lock (not editable). */
 @Composable
 private fun FeeLockedCard(data: app.wallettracker.data.AppData, parent: Txn) {
@@ -1443,91 +1463,5 @@ private fun LockedLine(label: String, value: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.width(110.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/**
- * "Commissione o rimborso?" on a new payment: three buttons (Nessuna / Commissione / Rimborso). Choosing one opens
- * its fields right below, so the fee or refund is saved with the payment (no need to save and reopen it).
- * A fee needs only its amount (one tap: 1%, 1,5%, 2%, or the card's own %): everything else is the payment's.
- */
-@Composable
-private fun ExtraSection(
-    extra: app.wallettracker.data.LinkKind?, onChoose: (app.wallettracker.data.LinkKind?) -> Unit,
-    amountText: String, onAmount: (String) -> Unit, symbol: String, purchase: Long, currency: String,
-    cardPct: Double, chosenPct: Int?, onPct: (Int) -> Unit,
-    accounts: List<Account>, refundAccountId: Long?, onRefundAccount: (Long) -> Unit,
-    refundDate: Long, onPickRefundDate: () -> Unit, refundNote: String, onRefundNote: (String) -> Unit,
-) {
-    val privacy = app.wallettracker.ui.theme.LocalPrivacy.current
-    val options = listOf(null to R.string.extra_none, app.wallettracker.data.LinkKind.FEE to R.string.extra_seg_fee, app.wallettracker.data.LinkKind.REFUND to R.string.extra_seg_refund)
-    val chosen = extra != null
-    Surface(
-        shape = WShape.card,
-        color = if (chosen) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.animateContentSize()) {
-            // The three choices side by side (was a small menu): one tap, and what's chosen is always visible.
-            Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = if (chosen) 10.dp else 14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(36.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                        Icon(if (extra == app.wallettracker.data.LinkKind.REFUND) Icons.AutoMirrored.Rounded.Undo else Icons.Rounded.Percent, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Text(stringResource(R.string.extra_title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                }
-                Spacer(Modifier.height(10.dp))
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    options.forEachIndexed { i, (k, label) ->
-                        SegmentedButton(
-                            selected = k == extra, onClick = { onChoose(k) },
-                            shape = SegmentedButtonDefaults.itemShape(i, options.size, WShape.segment),
-                            icon = {}, // no tick: the colour shows the choice, and the words fit
-                        ) { Text(stringResource(label), maxLines = 1, softWrap = false) }
-                    }
-                }
-            }
-            if (extra != null) {
-                Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MoneyField(amountText, stringResource(if (extra == app.wallettracker.data.LinkKind.FEE) R.string.extra_fee_amount else R.string.extra_refund_amount), symbol, onAmount)
-                    if (extra == app.wallettracker.data.LinkKind.FEE) {
-                        // One tap: the card's own % first (if set), then the usual ones.
-                        val pcts = (listOfNotNull(cardPct.takeIf { it > 0 }?.let { kotlin.math.round(it * 10).toInt() }) + listOf(10, 15, 20)).distinct()
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            pcts.forEach { p ->
-                                FilterChip(
-                                    selected = chosenPct == p,
-                                    onClick = { onPct(p) },
-                                    label = { Text("${app.wallettracker.ui.percentText(p / 10.0)}% · ${formatMoney((purchase * p + 500) / 1000, currency, privacy)}") },
-                                )
-                            }
-                        }
-                        Text(
-                            stringResource(if (cardPct > 0) R.string.extra_fee_hint_card else R.string.extra_fee_hint),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    } else {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(100, 50).forEach { p ->
-                                AssistChip(onClick = { onAmount(Money.toInput(purchase * p / 100)) }, label = { Text("$p% · ${formatMoney(purchase * p / 100, currency, privacy)}") })
-                            }
-                        }
-                        FieldLabel(stringResource(R.string.extra_refund_to))
-                        AccountChips(accounts, refundAccountId, onRefundAccount)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            FieldLabel(stringResource(R.string.date))
-                            AssistChip(onClick = onPickRefundDate, label = { Text(Dates.short(refundDate)) }, leadingIcon = { Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(18.dp)) })
-                        }
-                        OutlinedTextField(
-                            value = refundNote, onValueChange = onRefundNote, singleLine = true, shape = WShape.field, modifier = Modifier.fillMaxWidth(),
-                            label = { Text(stringResource(R.string.extra_refund_note)) }, placeholder = { Text(stringResource(R.string.extra_refund_note_hint)) },
-                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                        )
-                    }
-                }
-            }
-        }
     }
 }

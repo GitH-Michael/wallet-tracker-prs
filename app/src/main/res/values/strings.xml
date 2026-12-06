@@ -833,7 +833,7 @@
     <string name="tour_settings_title">Settings</string>
     <string name="tour_settings_text">Accounts, categories, currencies, backups, security, looks and the full guide. At the top, a search finds any setting right away.</string>
     <string name="tour_tabs_title">The three tabs</string>
-    <string name="tour_tabs_text">Home for the overview, Entries for the full list with search and filters, Charts to see where the money goes, Trips for your travels.</string>
+    <string name="tour_tabs_text">Home for the overview, Entries for the full list with search and filters, Charts to see where the money goes (and your trips).</string>
     <string name="tour_end_title">That\'s it!</string>
     <string name="tour_end_text">Entries and Charts have their own tour: it starts the first time you open them. Whenever you\'re unsure, open Settings → Guide: type what you want to do and it explains how, step by step.</string>
     <string name="tour_step_of">Step %1$d of %2$d</string>
@@ -976,7 +976,7 @@
     <string name="place_country_title">Country</string>
     <string name="place_online">Online</string>
     <string name="place_online_hint">Bought on a website or app</string>
-    <string name="trip_pick_hint">The trip of that day is highlighted. Trips are created in the Trips tab.</string>
+    <string name="trip_pick_hint">The trip of that day is highlighted. Trips are created in Charts, under the map.</string>
     <string name="trip_status_past">Past</string>
     <string name="trip_covers_day">That day</string>
     <plurals name="trip_in_days">
@@ -1019,7 +1019,6 @@
     <string name="show_main_equivalent">Show the %1$s equivalent</string>
     <string name="show_main_equivalent_hint">Amounts show in the currency you paid in (e.g. US$ 50.00); below, small, what they make in %1$s. Nothing when you already paid in %1$s.</string>
     <string name="place_bought_online">Bought online</string>
-    <string name="place_bought_online_hint">On a website or app, also for a real place (e.g. a cinema ticket)</string>
     <string name="place_store">Store</string>
     <string name="place_store_hint">Shop, bar, restaurant or website</string>
     <!-- 2.1: one payment divided into categories -->
@@ -1123,7 +1122,7 @@
     <string name="guide_split_bill_title">One payment, several categories</string>
     <string name="guide_split_bill_body">A single payment with different things in it (e.g. at a club: ticket, drinks and food)?\n1. Add the entry with the whole amount and choose the main category.\n2. Turn on «Divide into categories».\n3. Add a part for each other category, with its amount.\n4. The main category gets what\'s left, so the parts always make the total.\n• It stays one entry, as on the bank\'s list; charts and budgets count each part in its own category.</string>
     <string name="guide_trips_title">Trips</string>
-    <string name="guide_trips_body">The Trips tab follows what you spend on a trip.\n1. Tap + and give it a name, the days and, if you like, the city.\n2. Set a spending limit for the whole trip and, if you want, limits per category (e.g. food, transport).\n3. Entries made during those days go into the trip by themselves (you can change it in each entry). Entries already added for those days can be put in with one tap.\n• Each trip has a Summary (spent, per day, each category with its limit) and its own Entries list, with only that trip\'s.\n• In the Entries tab, trip entries are marked with a suitcase; the filter «Hide trips» leaves them out.</string>
+    <string name="guide_trips_body">Trips are in Charts, under the map: they follow what you spend on a trip. «All trips» opens the list.\n1. Tap «New trip» (or + in the list) and give it a name, the days and, if you like, the city.\n2. Set a spending limit for the whole trip and, if you want, limits per category (e.g. food, transport).\n3. Entries made during those days go into the trip by themselves (you can change it in each entry). Entries already added for those days can be put in with one tap.\n• Each trip has a Summary (spent, per day, each category with its limit) and its own Entries list, with only that trip\'s.\n• In the Entries tab, trip entries are marked with a suitcase; the filter «Hide trips» leaves them out.</string>
     <string name="guide_settle_title">Marking a credit as settled</string>
     <string name="guide_settle_body">In Credits and debts, tap «Settled» on a credit:\n1. Check the amount, the account the money went to and the date.\n2. Tap «Record the income»: the entry is created, linked to the credit, and the credit closes.\n• For a debt of yours, «Record the payment» opens the entry ready to save.\n• «Close without an entry» is for money that was forgiven.\n• A credit closed by hand earlier, with nothing recorded, shows «Record the income» under «Show settled»: one tap fixes it.</string>
     <string name="guide_map_title">Map of your spending</string>
@@ -1137,4 +1136,34 @@
         <item quantity="one">%1$d store without a city</item>
         <item quantity="other">%1$d stores without a city</item>
     </plurals>
+
+    <!-- The entry form in groups (6 Dec 2026) -->
+    <string name="kind_transfer_short">Transfer</string>
+    <string name="income_to_title">Received in</string>
+    <string name="transfer_from_title">From account</string>
+    <string name="transfer_to_title">To account</string>
+    <string name="more_options">More options</string>
+    <string name="trip_row">Trip</string>
+    <string name="extra_row">Fee or refund</string>
+    <string name="date_other">Other day</string>
+    <string name="trips_all">All trips…</string>
+    <string name="options_other">Other</string>
+    <string name="links_title">Links</string>
+    <string name="linked_short">Linked</string>
+    <string name="debt_short">Credit or debt</string>
+    <string name="trips_see_all">All trips</string>
+    <string name="trips_none_in_period">No trips in this period.</string>
+    <string name="via_row">Paid through</string>
+    <string name="fee_row">Fee paid</string>
+    <string name="refund_row">Refund received</string>
+    <string name="none_f">None</string>
+    <string name="fee_sheet_hint">How much extra the bank or the card charged you for this payment (e.g. abroad). It is saved with the payment, in the Fees category.</string>
+    <string name="refund_sheet_hint">Money from this payment that came back to you.</string>
+    <string name="remove_it">Remove</string>
+    <string name="via_add_new">New platform</string>
+    <string name="trip_from">From</string>
+    <string name="trip_to">To</string>
+    <string name="refund_all">All of it</string>
+    <string name="refund_half">Half</string>
+    <string name="link_search_hint">Search by store, category, description</string>
 </resources>

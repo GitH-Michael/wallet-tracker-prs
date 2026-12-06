@@ -280,6 +280,14 @@ class ScreenshotTest {
         compose.onRoot().captureRoboImage("build/screenshots/$name.png")
     }
 
+    /** The whole screen, sheets and dialogs included (they're windows of their own, which [capture] can't see). */
+    @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
+    private fun captureScreen(name: String) {
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitForIdle()
+        com.github.takahirom.roborazzi.captureScreenRoboImage("build/screenshots/$name.png")
+    }
+
     @Test
     fun home_dark() {
         withSampleData()
@@ -744,8 +752,10 @@ class ScreenshotTest {
     fun link_buttons() {
         withSampleData()
         shot("34_link_buttons") { EditTransactionScreen(vm, 0, TxKind.INCOME, {}) }
+        compose.onNodeWithText("Opzioni aggiuntive").performScrollTo().performClick()
+        compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("Salda un credito o un debito").performScrollTo()
-        capture("34_link_buttons")
+        captureScreen("34_link_buttons")
     }
 
     /** Split a purchase with custom shares: two people picked, equal shares proposed. */
@@ -771,11 +781,18 @@ class ScreenshotTest {
         shot("33_fee_inline") { EditTransactionScreen(vm, 0, TxKind.EXPENSE, {}) }
         compose.onNodeWithText("Carta").performClick()
         compose.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextInput("36,50")
-        compose.onNodeWithText("Commissione o rimborso?").performScrollTo()
-        capture("33_fee_inline")
-        compose.onNodeWithText("Rimborso").performScrollTo().performClick()
+        // The card's foreign fee is in use: the "Opzioni aggiuntive" button says so, and its menu has it chosen.
+        compose.onNodeWithText("Commissione", substring = true).assertExists()
+        compose.onNodeWithText("Opzioni aggiuntive").performScrollTo().performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithText("Commissione pagata").performScrollTo()
+        // 1% of 36,50 (the card's own %): "0,37 € · 1%" on the row.
+        org.junit.Assert.assertTrue(compose.onAllNodesWithText("· 1%", substring = true).fetchSemanticsNodes().isNotEmpty())
+        captureScreen("33_fee_inline")
+        compose.onNodeWithText("Rimborso ricevuto").performClick()
+        compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("Arriva su").performScrollTo()
-        capture("33_refund_inline")
+        captureScreen("33_refund_inline")
     }
 
     @Test
@@ -916,13 +933,19 @@ class ScreenshotTest {
     @Test
     fun trips_screens() {
         withTrips()
-        swap("30_trips") { TripsScreen(vm, {}, {}) }
+        swap("30_trips") { TripsScreen(vm, {}, {}, {}) }
         swap("31_trip_summary") { TripScreen(vm, 1, {}, {}, {}, {}) }
         swap("32_trip_entries") { TripScreen(vm, 1, {}, {}, {}, {}, startTab = 1) }
         swap("33_trip_edit") { TripEditScreen(vm, 1, {}, {}) }
-        swap("34_trips_tab") { AppNav(vm) }
-        compose.onNodeWithText("Viaggi").performClick()
-        capture("34_trips_tab")
+        // No Viaggi tab any more (6 Dec 2026): the trips are in Grafici, under the map.
+        swap("34_trips_in_charts") { AppNav(vm) }
+        compose.onNodeWithText("Grafici").performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToNode(androidx.compose.ui.test.hasText("Tutti i viaggi"))
+        capture("34_trips_in_charts")
+        compose.onNodeWithText("Tutti i viaggi").performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithText("Weekend a Lisbona").assertExists() // the list of all trips
     }
 
     @Test
@@ -931,6 +954,12 @@ class ScreenshotTest {
         shot("35_add_where") { EditTransactionScreen(vm, 0, TxKind.EXPENSE, {}) }
         compose.onNodeWithText("Dove").performScrollTo()
         capture("35_add_where")
+        compose.onNodeWithText("Opzioni aggiuntive").performScrollTo().performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithText("Comprato online").performScrollTo()
+        captureScreen("35_add_online")
+        compose.onNodeWithText("Fatto").performScrollTo().performClick()
+        compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("Città").performTextInput("lis")
         compose.mainClock.advanceTimeBy(1_000)
         compose.onAllNodesWithText("Lisboa")[0].performScrollTo()
@@ -941,8 +970,12 @@ class ScreenshotTest {
     fun bill_divided() {
         withTrips()
         swap("37_bill_divided") { EditTransactionScreen(vm, 500, null, {}) }
+        compose.onNodeWithText("Opzioni aggiuntive").performScrollTo().performClick()
+        compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("Aggiungi una parte").performScrollTo()
-        capture("37_bill_divided")
+        captureScreen("37_bill_divided")
+        compose.onNodeWithText("Fatto").performScrollTo().performClick()
+        compose.mainClock.advanceTimeBy(1_000)
         val d = app.repo.data.value
         swap("38_bill_details") { TxDetailsContent(d.txnById.getValue(500), d, onEdit = {}) }
     }
@@ -999,18 +1032,123 @@ class ScreenshotTest {
         }
     }
 
-    /** 2.2: the app's own number pad — one separator, and a quick sum (12,5 + 3). */
+    /**
+     * The entry form in groups (6 Dec 2026), on a tall screen so each picture shows the whole page: a new expense,
+     * the same with "Altre opzioni" open, a new income, a new transfer, and a saved expense of a trip.
+     */
+    @Test
+    @Config(qualifiers = "it-rIT-w400dp-h1900dp-xxhdpi")
+    fun entry_form() {
+        withTrips()
+        val d = app.repo.data.value
+        val saved = d.transactions.first { it.place == "Trattoria da Mario" }.id
+        swap("50_entry_new") { androidx.compose.runtime.key("new") { EditTransactionScreen(vm, 0, TxKind.EXPENSE, {}) } }
+        compose.onNodeWithText("Opzioni aggiuntive").performScrollTo().performClick()
+        captureScreen("51_entry_options")
+        compose.onNodeWithText("Fatto").performScrollTo().performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        swap("52_entry_income") { androidx.compose.runtime.key("income") { EditTransactionScreen(vm, 0, TxKind.INCOME, {}) } }
+        swap("53_entry_transfer") { androidx.compose.runtime.key("transfer") { EditTransactionScreen(vm, 0, TxKind.TRANSFER, {}) } }
+        swap("54_entry_saved") { androidx.compose.runtime.key("saved") { EditTransactionScreen(vm, saved, null, {}) } }
+    }
+
+    /**
+     * "Opzioni aggiuntive" rebuilt as one slim list (6 Dec 2026), and each of its small panels: the trips (room for
+     * many, "Nuovo viaggio"), the platforms, the fee, the refund, and the purchases to link to (as in Movimenti).
+     */
+    @Test
+    @Config(qualifiers = "it-rIT-w400dp-h1000dp-xxhdpi")
+    fun options_menu_panels() {
+        withTrips()
+        shot("57_menu") { EditTransactionScreen(vm, 0, TxKind.EXPENSE, {}) }
+        compose.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextInput("36,50")
+        compose.onNodeWithText("Opzioni aggiuntive").performScrollTo().performClick()
+        captureScreen("57_menu")
+        compose.onNodeWithText("Viaggio").performClick()
+        captureScreen("58_trip_list")
+        compose.onNodeWithText("Nessun viaggio").performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithText("Pagato tramite").performClick()
+        captureScreen("59_via_list")
+        compose.onNodeWithText("PayPal").performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithText("Commissione pagata").performClick()
+        captureScreen("60_fee")
+        compose.onNodeWithText("OK").performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithText("Rimborso ricevuto").performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithText("Tutto").performClick()
+        captureScreen("61_refund")
+        compose.onNodeWithText("OK").performScrollTo().performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        // The fee and the refund are both kept (each its own row, saved together with the payment).
+        org.junit.Assert.assertTrue(compose.onAllNodesWithText("· 1%", substring = true).fetchSemanticsNodes().isNotEmpty())
+        org.junit.Assert.assertTrue(compose.onAllNodesWithText("36,50", substring = true).fetchSemanticsNodes().size >= 2)
+        captureScreen("57_menu_filled")
+        compose.onNodeWithText("Collega a un altro movimento").performScrollTo().performClick()
+        captureScreen("62_link_list")
+    }
+
+    /** The entry form in each of the 5 themes: the tiles, and the "Opzioni aggiuntive" button standing out. */
+    @Test
+    @Config(qualifiers = "it-rIT-w400dp-h1100dp-xxhdpi")
+    fun entry_form_themes() {
+        withTrips()
+        val theme = androidx.compose.runtime.mutableStateOf(AppTheme.LIME)
+        compose.setContent {
+            WalletTheme(theme.value, followPhone = false, privacy = false) {
+                Surface(color = MaterialTheme.colorScheme.background) { EditTransactionScreen(vm, 0, TxKind.EXPENSE, {}) }
+            }
+        }
+        for (t in AppTheme.entries) {
+            theme.value = t
+            capture("55_entry_" + t.name.lowercase())
+        }
+    }
+
+    /** The map in each of the 5 themes: the theme's greys, pins in its colour (the biggest one chosen). */
+    @Test
+    fun map_themes() {
+        withTrips()
+        Geo.states(app)
+        val d = app.repo.data.value
+        val placed = placeCities(d, Calc.spendingByCity(d, d.transactions))
+        val chosen = placed.spots.maxByOrNull { it.spend.amount }?.spend?.key
+        val theme = androidx.compose.runtime.mutableStateOf(AppTheme.LIME)
+        val view = MapView(cover = true).apply { focus(39.9, -8.4, 7f) }
+        compose.setContent {
+            WalletTheme(theme.value, followPhone = false, privacy = false) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    WorldMap(rememberWorld(), placed.spots, view, Modifier.fillMaxSize(), selected = chosen, panWithOneFinger = true)
+                }
+            }
+        }
+        for (t in AppTheme.entries) {
+            theme.value = t
+            settleMap()
+            capture("48_map_" + t.name.lowercase())
+        }
+    }
+
+    /** The app's own number pad: big digits, one separator, no sums; ✓ closes it with a slide (2.2.0 made it vanish). */
     @Test
     fun number_pad() {
         withSampleData()
         shot("47_keypad") { KeypadHost { EditTransactionScreen(vm, 0, TxKind.EXPENSE, {}) } }
-        for (k in listOf("1", "2", ",", "5", "+", "3")) compose.onNodeWithTag("key_$k").performClick()
+        listOf("+", "−", "00").forEach { compose.onNodeWithTag("key_$it").assertDoesNotExist() }
+        for (k in listOf("1", "2", ",", ",", "5", "0", "7")) compose.onNodeWithTag("key_$k").performClick()
         capture("47_keypad")
-        // 12,5 + 3: in the field and on the pad's sum line.
-        org.junit.Assert.assertEquals(2, compose.onAllNodesWithText("15,50", substring = true).fetchSemanticsNodes().size)
+        // One separator, two decimals at most.
+        org.junit.Assert.assertTrue(compose.onAllNodesWithText("12,50", substring = true).fetchSemanticsNodes().isNotEmpty())
+        compose.mainClock.autoAdvance = false
         compose.onNodeWithTag("key_✓").performClick()
+        compose.mainClock.advanceTimeBy(80)
+        compose.onNodeWithTag("key_1").assertExists() // still sliding down
         compose.mainClock.advanceTimeBy(1_000)
-        compose.onNodeWithText("15,50", substring = true).assertExists() // the pad closed, the field keeps it
+        compose.onNodeWithTag("key_1").assertDoesNotExist()
+        org.junit.Assert.assertTrue(compose.onAllNodesWithText("12,50", substring = true).fetchSemanticsNodes().isNotEmpty()) // the field keeps it
+        compose.mainClock.autoAdvance = true
     }
 
     /** 2.2: checking an account against a bank statement (two lines typed by hand, two forgotten). */

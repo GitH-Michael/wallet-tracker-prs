@@ -25,15 +25,16 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalContext
@@ -52,7 +53,6 @@ import app.wallettracker.data.Geo
 import app.wallettracker.data.StateShape
 import app.wallettracker.data.WalletDb
 import app.wallettracker.domain.Calc
-import app.wallettracker.ui.theme.LocalExtraColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -259,19 +259,23 @@ private class PinGroup(val spots: MutableList<MapSpot>, var at: Offset)
 /** What the last frame drew, for taps. */
 private class Drawn { var groups: List<PinGroup> = emptyList() }
 
-/** The pin's shape, tip at (0, 0): a round head with a point, like a map app's. */
+/**
+ * The pin's shape, tip at (0, 0): a round head on a drop that narrows, in a soft S curve, to a fine point
+ * (the user's wish, 5 Dec 2026: "curvy, stylish, futuristic", not just a dot).
+ */
 private fun pinPath(r: Float, h: Float): Path = Path().apply {
     val cy = -h + r
     moveTo(0f, 0f)
-    cubicTo(-r * 0.3f, -h * 0.3f, -r, cy + r * 0.62f, -r, cy)
+    cubicTo(0f, -h * 0.34f, -r, cy + r * 1.1f, -r, cy)
     arcTo(Rect(-r, cy - r, r, cy + r), 180f, 180f, false)
-    cubicTo(r, cy + r * 0.62f, r * 0.3f, -h * 0.3f, 0f, 0f)
+    cubicTo(r, cy + r * 1.1f, 0f, -h * 0.34f, 0f, 0f)
     close()
 }
 
 /**
- * The political world map: countries in soft colours (neighbours differ), borders, states and regions,
- * city names appearing as you zoom in, and a pin for each city where money was spent. Works offline.
+ * The political world map, in the theme's greys (as in 2.1.0): countries, borders, states and regions,
+ * city names appearing as you zoom in, and a pin in the theme's colour for each city where money was spent
+ * (bigger where more was spent, with a glow so it stands out, as the 2.1.0 dots did). Works offline.
  * Two fingers zoom; one finger moves the map only when [panWithOneFinger] (full screen) or once zoomed in,
  * so on a scrolling page the page still scrolls. Double tap zooms in. A tap picks a pin (a group of pins
  * zooms in on them), or (with [onMapTap]) a point.
@@ -289,22 +293,15 @@ fun WorldMap(
     onMapTap: ((lat: Double, lon: Double) -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val dark = scheme.background.luminance() < 0.5f
-    val landBase = scheme.surfaceContainerHighest
-    // Soft colour groups (Natural Earth's 7 so that neighbours differ), tuned to the theme.
-    val palette = remember(landBase, dark) {
-        listOf(landBase) + listOf(28f, 52f, 100f, 160f, 205f, 262f, 322f).map { h ->
-            lerp(landBase, Color.hsv(h, if (dark) 0.5f else 0.42f, if (dark) 0.8f else 0.95f), if (dark) 0.27f else 0.45f)
-        }
-    }
-    val sea = remember(scheme.surfaceContainerLow, dark) { lerp(scheme.surfaceContainerLow, Color(0xFF2F6DB5), if (dark) 0.16f else 0.2f) }
-    val border = scheme.onSurface.copy(alpha = if (dark) 0.34f else 0.4f)
-    val stateBorder = scheme.onSurface.copy(alpha = if (dark) 0.16f else 0.2f)
-    val pinColor = LocalExtraColors.current.expense
-    val pinInner = Color.White
+    // The map in the theme's greys, as in 2.1.0: sea, land, borders.
+    val sea = scheme.surfaceContainer
+    val land = scheme.surfaceContainerHighest
+    val border = lerp(scheme.outlineVariant, scheme.outline, 0.45f)
+    val stateBorder = lerp(scheme.outlineVariant, scheme.outline, 0.15f).copy(alpha = 0.8f)
+    val pins = PinColors(accent = scheme.primary, onAccent = scheme.onPrimary, ring = scheme.surface, pick = scheme.onSurface)
     val textColor = scheme.onSurface
-    // A thin outline behind names, so they read on any colour.
-    val halo = if (dark) Color.Black.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.8f)
+    // A thin outline in the land's colour behind names, so they read over borders.
+    val halo = land.copy(alpha = 0.85f)
     val markColor = scheme.tertiary
     val bubbleBg = scheme.inverseSurface
     val bubbleFg = scheme.inverseOnSurface
@@ -312,6 +309,7 @@ fun WorldMap(
     val drawn = remember { Drawn() }
     val scope = rememberCoroutineScope()
     val bySize = remember(spots) { spots.sortedByDescending { it.spend.amount } }
+    val most = remember(spots) { spots.maxOfOrNull { it.spend.amount }?.coerceAtLeast(1L) ?: 1L }
     val currentOnSpot by rememberUpdatedState(onSpot)
     val currentOnMapTap by rememberUpdatedState(onMapTap)
     val oneFinger by rememberUpdatedState(panWithOneFinger)
@@ -384,18 +382,18 @@ fun WorldMap(
                 scale(k, k, pivot = Offset.Zero)
             }) {
                 if (!detail) {
-                    L.lowByColor.forEachIndexed { i, p -> drawPath(p, palette[i]) }
-                    L.lowByColor.forEach { drawPath(it, border, style = Stroke(width = 0.9f * density / k)) }
+                    L.lowByColor.forEach { drawPath(it, land) }
+                    L.lowByColor.forEach { drawPath(it, border, style = Stroke(width = 0.8f * density / k)) }
                 } else {
                     val shown = L.countries.filter { it.box.overlaps(vis) }
-                    shown.forEach { drawPath(it.path, palette[it.color]) }
+                    shown.forEach { drawPath(it.path, land) }
                     if (web >= 3.4f) L.states.forEach { if (it.box.overlaps(vis)) drawPath(it.path, stateBorder, style = Stroke(width = 0.7f * density / k)) }
                     shown.forEach { drawPath(it.path, border, style = Stroke(width = 1.1f * density / k)) }
                 }
             }
-            drawLabels(L, cities, web, vis, view, measurer, textColor, halo)
+            drawLabels(L, cities, web, vis, view, measurer, textColor, halo, pinAreas(bySize, most, selected, view))
         }
-        drawPins(bySize, selected, view, drawn, pinColor, pinInner, measurer, bubbleBg, bubbleFg)
+        drawPins(bySize, most, selected, view, drawn, pins, measurer, bubbleBg, bubbleFg)
         marker?.let { (lat, lon) ->
             val p = view.toScreen(size, lon.toFloat(), Geo.mapY(lat))
             drawCircle(scheme.surface, 9f * density, p)
@@ -423,9 +421,9 @@ private fun minPeople(web: Float): Int = when {
 /** Names: countries, big cities, regions and states, then smaller cities, never on top of each other. */
 private fun DrawScope.drawLabels(
     L: MapLayers, cities: app.wallettracker.data.MapCities?, web: Float, vis: Rect, view: MapView,
-    measurer: TextMeasurer, color: Color, halo: Color,
+    measurer: TextMeasurer, color: Color, halo: Color, avoid: List<Rect>,
 ) {
-    val placed = ArrayList<Rect>()
+    val placed = ArrayList(avoid) // the pins come first: names go around them
     val pad = 5 * density
     fun free(r: Rect) = placed.none { it.overlaps(r) }
     fun put(text: String, style: TextStyle, at: Offset, dot: Boolean): Boolean {
@@ -437,16 +435,18 @@ private fun DrawScope.drawLabels(
             val r = Rect(o.x - pad, o.y - pad, o.x + w + pad, o.y + h + pad)
             if (r.left < 0 || r.top < 0 || r.right > size.width || r.bottom > size.height || !free(r)) continue
             placed += r
-            if (dot) { drawCircle(halo, 3.4f * density, at); drawCircle(color.copy(alpha = 0.85f), 2.2f * density, at) }
-            drawText(measurer.measure(text, style.copy(color = halo, drawStyle = Stroke(1.8f * density, join = androidx.compose.ui.graphics.StrokeJoin.Round))), topLeft = o)
-            drawText(lay, topLeft = o)
+            if (dot) { drawCircle(halo, 3f * density, at); drawCircle(color.copy(alpha = 0.8f), 1.9f * density, at) }
+            // The halo, then the name itself. Both styles are given every time: the text keeps the last one it
+            // was drawn with, which made names look bold (2.2.0: drawn with the halo's thick outline).
+            drawText(lay, color = halo, topLeft = o, drawStyle = Stroke(1.4f * density, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            drawText(lay, topLeft = o, drawStyle = Fill)
             return true
         }
         return false
     }
-    val countryStyle = TextStyle(fontSize = (10f + (web - 2).coerceIn(0f, 4f) * 0.5f).sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.6.sp, color = color.copy(alpha = 0.62f))
-    val bigCity = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = color.copy(alpha = 0.95f))
-    val city = TextStyle(fontSize = 11.sp, color = color.copy(alpha = 0.88f))
+    val countryStyle = TextStyle(fontSize = (10f + (web - 2).coerceIn(0f, 4f) * 0.5f).sp, fontWeight = FontWeight.Medium, letterSpacing = 1.5.sp, color = color.copy(alpha = 0.6f))
+    val bigCity = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Normal, color = color.copy(alpha = 0.95f))
+    val city = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Normal, color = color.copy(alpha = 0.85f))
     val stateStyle = TextStyle(fontSize = 10.5.sp, fontStyle = FontStyle.Italic, letterSpacing = 0.5.sp, color = color.copy(alpha = 0.6f))
     var budget = 42
 
@@ -483,10 +483,63 @@ private fun DrawScope.drawLabels(
     if (need < bigNeed) cityPass(need, bigNeed, city)
 }
 
-/** The pins (groups when close together), the chosen one bigger with its city's name over it. */
+/** The pins' colours, from the theme (as the 2.1.0 dots): accent, text on it, the ring around it, the chosen one's ring. */
+private class PinColors(val accent: Color, val onAccent: Color, val ring: Color, val pick: Color)
+
+/**
+ * One pin, tip at (0, 0): a glow under the head and a light where it touches the map, the drop with a ring
+ * around it (lighter at the top), and a "lens" in the head.
+ */
+private fun DrawScope.drawPin(r: Float, h: Float, c: PinColors, chosen: Boolean) {
+    val head = Offset(0f, -h + r)
+    val path = pinPath(r, h)
+    // The glow (like the 2.1.0 dots' halo) and the light on the ground.
+    drawCircle(Brush.radialGradient(listOf(c.accent.copy(alpha = 0.38f), c.accent.copy(alpha = 0f)), head, r * 2.3f), r * 2.3f, head)
+    drawOval(
+        Brush.radialGradient(listOf(c.accent.copy(alpha = 0.55f), c.accent.copy(alpha = 0f)), Offset.Zero, r * 0.95f),
+        topLeft = Offset(-r * 0.95f, -r * 0.34f), size = Size(r * 1.9f, r * 0.68f),
+    )
+    // The drop: ring first (the chosen one also gets a light outline all round), then the colour, lighter towards the top.
+    val join = androidx.compose.ui.graphics.StrokeJoin.Round
+    if (chosen) drawPath(path, c.pick, style = Stroke(5.2f * density, join = join))
+    drawPath(path, c.ring, style = Stroke(2.2f * density, join = join))
+    drawPath(path, Brush.verticalGradient(listOf(lerp(c.accent, Color.White, 0.3f), c.accent, lerp(c.accent, Color.Black, 0.12f)), startY = -h, endY = 0f))
+    // A thin shine on the top left of the head.
+    drawArc(
+        Color.White.copy(alpha = 0.5f), 200f, 60f, false,
+        topLeft = Offset(-r * 0.72f, head.y - r * 0.72f), size = Size(r * 1.44f, r * 1.44f),
+        style = Stroke(1.2f * density, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+    )
+    // The lens.
+    drawCircle(c.ring, r * 0.44f, head)
+    drawCircle(c.accent, r * 0.2f, head)
+}
+
+private const val PIN_R = 8.5f
+private const val PIN_H = 27f
+
+/** How big a city's pin is: bigger where more was spent (like the 2.1.0 dots), bigger still when chosen. */
+private fun pinScale(s: MapSpot, most: Long, chosen: Boolean): Float {
+    val f = kotlin.math.sqrt(s.spend.amount.toFloat() / most).coerceIn(0f, 1f)
+    return (0.8f + 0.4f * f) * (if (chosen) 1.3f else 1f)
+}
+
+/** Where the pins (and the chosen one's name) will be, so the map's names stay clear of them. */
+private fun DrawScope.pinAreas(spots: List<MapSpot>, most: Long, selected: String?, view: MapView): List<Rect> =
+    spots.mapNotNull { s ->
+        val p = view.toScreen(size, s.x, s.y)
+        if (p.x < -60 || p.y < -60 || p.x > size.width + 60 || p.y > size.height + 90) return@mapNotNull null
+        val chosen = s.spend.key == selected
+        val k = pinScale(s, most, chosen)
+        val r = PIN_R * density * k
+        val top = p.y - PIN_H * density * k - (if (chosen) 34 * density else 2 * density)
+        Rect(p.x - r - 3 * density, top, p.x + r + 3 * density, p.y + 3 * density)
+    }
+
+/** The pins (groups when close together), bigger where more was spent; the chosen one bigger still, with its city's name over it. */
 private fun DrawScope.drawPins(
-    spots: List<MapSpot>, selected: String?, view: MapView, drawn: Drawn,
-    pinColor: Color, inner: Color, measurer: TextMeasurer, bubbleBg: Color, bubbleFg: Color,
+    spots: List<MapSpot>, most: Long, selected: String?, view: MapView, drawn: Drawn,
+    c: PinColors, measurer: TextMeasurer, bubbleBg: Color, bubbleFg: Color,
 ) {
     val near = 26 * density
     val groups = ArrayList<PinGroup>()
@@ -497,39 +550,32 @@ private fun DrawScope.drawPins(
         if (g != null) g.spots += s else groups += PinGroup(mutableListOf(s), p)
     }
     drawn.groups = groups
-    val r = 9.5f * density
-    val h = 30f * density
-    val pin = pinPath(r, h)
-    val bigPin = pinPath(r * 1.3f, h * 1.3f)
+    val r = PIN_R * density
+    val h = PIN_H * density
     // Southern ones last: on top, as on a real map.
     for (g in groups.sortedBy { it.at.y }) {
         val p = g.at
         if (g.spots.size > 1) {
-            val rr = 14f * density
-            drawCircle(Color.Black.copy(alpha = 0.18f), rr + 2 * density, p + Offset(0f, 1.5f * density))
-            drawCircle(inner, rr + 2 * density, p)
-            drawCircle(pinColor, rr, p)
-            val lay = measurer.measure(g.spots.size.toString(), TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = inner))
+            val rr = 13f * density
+            drawCircle(Brush.radialGradient(listOf(c.accent.copy(alpha = 0.38f), c.accent.copy(alpha = 0f)), p, rr * 2f), rr * 2f, p)
+            drawCircle(c.accent.copy(alpha = 0.55f), rr + 5f * density, p, style = Stroke(1f * density))
+            drawCircle(c.ring, rr + 1.5f * density, p)
+            drawCircle(Brush.verticalGradient(listOf(lerp(c.accent, Color.White, 0.3f), c.accent), startY = p.y - rr, endY = p.y + rr), rr, p)
+            val lay = measurer.measure(g.spots.size.toString(), TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.onAccent))
             drawText(lay, topLeft = Offset(p.x - lay.size.width / 2f, p.y - lay.size.height / 2f))
             continue
         }
         val chosen = g.spots[0].spend.key == selected
-        val path = if (chosen) bigPin else pin
-        val rr = if (chosen) r * 1.3f else r
-        val hh = if (chosen) h * 1.3f else h
-        translate(p.x, p.y) {
-            drawOval(Color.Black.copy(alpha = 0.22f), topLeft = Offset(-rr * 0.6f, -rr * 0.22f), size = Size(rr * 1.2f, rr * 0.44f))
-            drawPath(path, pinColor)
-            drawPath(path, inner.copy(alpha = 0.9f), style = Stroke(1.4f * density))
-            drawCircle(inner, rr * 0.38f, Offset(0f, -hh + rr))
-        }
+        val k = pinScale(g.spots[0], most, chosen)
+        val hh = h * k
+        translate(p.x, p.y) { drawPin(r * k, hh, c, chosen) }
         if (chosen) {
-            val lay = measurer.measure(g.spots[0].spend.city, TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = bubbleFg))
+            val lay = measurer.measure(g.spots[0].spend.city, TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = bubbleFg))
             val w = lay.size.width + 16 * density
             val bh = lay.size.height + 8 * density
-            val top = Offset((p.x - w / 2).coerceIn(4 * density, size.width - w - 4 * density), p.y - hh - bh - 6 * density)
+            val top = Offset((p.x - w / 2).coerceIn(4 * density, size.width - w - 4 * density), p.y - hh - bh - 8 * density)
             drawRoundRect(bubbleBg, topLeft = top, size = Size(w, bh), cornerRadius = CornerRadius(bh / 2, bh / 2))
-            drawText(lay, topLeft = Offset(top.x + 8 * density, top.y + 4 * density))
+            drawText(lay, topLeft = Offset(top.x + 8 * density, top.y + 4 * density), drawStyle = Fill)
         }
     }
 }

@@ -29,9 +29,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Luggage
@@ -132,60 +135,42 @@ private fun LimitBar(spent: Long, limit: Long) {
 // ---------------------------------------------------------------- choosing the trip of an entry
 
 /**
- * "Add to a trip": the trips as cards (city, dates, going on / coming / past), the one covering the entry's
- * day first and marked; the chosen one ticked; "No trip" to take it out.
+ * The trip of an entry: a short list of slim rows (the user's wish, 6 Dec 2026: no big cards, room for many trips):
+ * "＋ Nuovo viaggio" ([onNew]), "Nessun viaggio", then the trips, the one covering the entry's day first. Each says
+ * where, when, and whether it's going on / coming / past. A search box when there are many.
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun TripPickerSheet(data: AppData, selected: Long?, day: Long, onDismiss: () -> Unit, onPick: (Long?) -> Unit) {
+fun TripPickerSheet(data: AppData, selected: Long?, day: Long, onDismiss: () -> Unit, onNew: (() -> Unit)? = null, onPick: (Long?) -> Unit) {
     val state = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val today = LocalDate.now().toEpochDay()
-    val ordered = remember(data.trips, day) {
-        data.trips.sortedWith(compareByDescending<Trip> { it.covers(day) }.thenByDescending { it.covers(today) }.thenBy { if (it.endDate >= today) it.startDate else Long.MAX_VALUE }.thenByDescending { it.endDate })
+    var query by remember { mutableStateOf("") }
+    val ordered = remember(data.trips, day, query) {
+        val q = app.wallettracker.data.Geo.norm(query)
+        data.trips
+            .filter { q.isEmpty() || app.wallettracker.data.Geo.norm(it.name + " " + it.city).contains(q) }
+            .sortedWith(compareByDescending<Trip> { it.covers(day) }.thenByDescending { it.covers(today) }.thenBy { if (it.endDate >= today) it.startDate else Long.MAX_VALUE }.thenByDescending { it.endDate })
     }
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
-        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp)) {
             item {
-                Text(stringResource(R.string.trip_add_to), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 4.dp))
-                Text(stringResource(R.string.trip_pick_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.trip_row), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+                if (data.trips.size > 6) OutlinedTextField(
+                    value = query, onValueChange = { query = it }, singleLine = true, shape = WShape.field, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    placeholder = { Text(stringResource(R.string.search_hint)) }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                )
+                if (onNew != null) app.wallettracker.ui.ListChoiceRow(Icons.Rounded.Add, stringResource(R.string.trip_new), false, accent = true, onClick = onNew)
+                app.wallettracker.ui.ListChoiceRow(Icons.Rounded.Close, stringResource(R.string.trip_none), selected == null) { onPick(null) }
+                if (ordered.isNotEmpty()) androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
             }
             items(ordered, key = { it.id }) { t ->
-                val chosen = t.id == selected
                 val status = when {
                     t.covers(today) -> stringResource(R.string.trips_now)
                     t.startDate > today -> androidx.compose.ui.res.pluralStringResource(R.plurals.trip_in_days, (t.startDate - today).toInt(), (t.startDate - today).toInt())
                     else -> stringResource(R.string.trip_status_past)
                 }
-                androidx.compose.material3.Surface(
-                    onClick = { onPick(t.id) },
-                    shape = WShape.card,
-                    color = if (chosen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = if (t.covers(day) && !chosen) androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)) else null,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconBadge(Icons.Rounded.Luggage, MaterialTheme.colorScheme.primary, size = 42.dp)
-                        Spacer(Modifier.width(14.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(t.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(
-                                listOf(placeLabel(t.city, t.country, false), tripDates(t)).filter { it.isNotBlank() }.joinToString(" · "),
-                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                TripTag(status, t.covers(today))
-                                if (t.covers(day) && day != today) TripTag(stringResource(R.string.trip_covers_day), true)
-                            }
-                        }
-                        if (chosen) Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
-                    }
-                }
-            }
-            if (selected != null) item {
-                androidx.compose.material3.OutlinedButton(onClick = { onPick(null) }, modifier = Modifier.fillMaxWidth().height(50.dp), shape = WShape.button) {
-                    Icon(Icons.Rounded.Close, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.trip_none))
-                }
+                val sub = listOf(placeLabel(t.city, t.country, false), tripDates(t), status).filter { it.isNotBlank() }.joinToString(" · ")
+                app.wallettracker.ui.ListChoiceRow(Icons.Rounded.Luggage, t.name, t.id == selected, sub) { onPick(t.id) }
             }
         }
     }
@@ -199,17 +184,23 @@ private fun TripTag(text: String, strong: Boolean) {
         modifier = Modifier.clip(RoundedCornerShape(50)).background(c.copy(alpha = 0.12f)).padding(horizontal = 9.dp, vertical = 3.dp),
     )
 }
-// ---------------------------------------------------------------- the tab: all trips
+// ---------------------------------------------------------------- all trips (opened from Grafici; a tab until 6 Dec 2026)
 
 @Composable
-fun TripsScreen(vm: AppViewModel, onNew: () -> Unit, onOpen: (Long) -> Unit) {
+fun TripsScreen(vm: AppViewModel, onBack: () -> Unit, onNew: () -> Unit, onOpen: (Long) -> Unit) {
     val data by vm.data.collectAsState()
     val today = LocalDate.now().toEpochDay()
     val now = data.trips.filter { it.covers(today) }
     val next = data.trips.filter { it.startDate > today }.sortedBy { it.startDate }
     val past = data.trips.filter { it.endDate < today }
     Scaffold(
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.trips_title), fontWeight = FontWeight.SemiBold) }, actions = { HideButton(Modifier.padding(end = 8.dp)) }) },
+        topBar = {
+            TopAppBar(
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) } },
+                title = { Text(stringResource(R.string.trips_title), fontWeight = FontWeight.SemiBold) },
+                actions = { HideButton(Modifier.padding(end = 8.dp)) },
+            )
+        },
         floatingActionButton = {
             FloatingActionButton(onClick = onNew, shape = WShape.card, modifier = Modifier.tourTarget("trips_add")) { Icon(Icons.Rounded.Add, stringResource(R.string.trip_new)) }
         },
@@ -238,6 +229,62 @@ fun TripsScreen(vm: AppViewModel, onNew: () -> Unit, onOpen: (Long) -> Unit) {
                     TripCard(data, t, mod) { onOpen(t.id) }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Viaggi in Grafici (the user's choice, 6 Dec 2026, when the tab went away): the trips of the chosen period, each
+ * with what was spent (and its limit); "Tutti i viaggi" opens the list, "Nuovo viaggio" makes one.
+ */
+@Composable
+fun TripsChartCard(data: AppData, period: app.wallettracker.domain.Period, onAll: () -> Unit, onOpen: (Long) -> Unit, onNew: () -> Unit, modifier: Modifier = Modifier) {
+    val from = period.start?.toEpochDay() ?: Long.MIN_VALUE
+    val until = period.end?.toEpochDay() ?: Long.MAX_VALUE
+    val shown = remember(data, period) { data.trips.filter { it.startDate <= until && it.endDate >= from }.sortedByDescending { it.startDate } }
+    val privacy = LocalPrivacy.current
+    SectionCard(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { app.wallettracker.ui.SectionTitle(stringResource(R.string.trips_title)) }
+            if (data.trips.isNotEmpty()) TextButton(onClick = onAll) {
+                Text(stringResource(R.string.trips_see_all))
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(18.dp))
+            }
+        }
+        if (shown.isEmpty()) Text(
+            stringResource(if (data.trips.isEmpty()) R.string.trips_empty else R.string.trips_none_in_period),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 8.dp),
+        )
+        shown.take(4).forEach { t ->
+            val use = remember(data, t) { Calc.tripUse(data, t) }
+            Column(Modifier.fillMaxWidth().clip(WShape.small).clickable { onOpen(t.id) }.padding(vertical = 10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconBadge(Icons.Rounded.Luggage, MaterialTheme.colorScheme.primary, size = 36.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(t.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            listOf(placeLabel(t.city, t.country, false), tripDates(t)).filter { it.isNotBlank() }.joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    app.wallettracker.ui.PaidAmount(use.spent, t.currency, data)
+                }
+                if (t.budget > 0) {
+                    Spacer(Modifier.height(8.dp))
+                    LimitBar(use.spent, t.budget)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        stringResource(R.string.trip_of_limit, formatMoney(use.spent, t.currency, privacy), formatMoney(t.budget, t.currency, privacy)),
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        TextButton(onClick = onNew) {
+            Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.trip_new))
         }
     }
 }

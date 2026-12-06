@@ -55,6 +55,7 @@ class Repository(private val context: Context, private val db: WalletDb) {
 
     /** A new entry saved together with its fee or refund (filled in on the same screen), linked to it. */
     fun saveTxnWithLinked(t: Txn, child: Txn) = write { db.insertWithLinked(t, child) }
+    fun saveTxnWithLinked(t: Txn, children: List<Txn>) = write { db.insertWithLinked(t, children) }
     fun deleteTxn(id: Long) = deleteTxns(setOf(id))
 
     /**

@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.3.0
+
+- **A new "new entry" page**: everything is built from the same few pieces. The type of entry and the accounts are tiles of the same size (accounts two per row), the category and its sub-category are one field ("Food › Bar") with the description right under it, the date is "Today" or "Other day", and the place is the city with its country box and the store.
+- **"More options"**: what's used less often is in one short list that opens from a button under the page. One slim row per option: trip, paid through, fee paid, refund received, bought online, divide into categories, split between accounts, link to another entry, settle a credit or debt. Each row says what's chosen and opens its own small list. What's in use is shown under the button, so nothing set is ever hidden.
+- **Fee and refund on the same payment**: both can now be added to a new payment and are saved with it.
+- **New trip from an entry**: "New trip" in the trip list makes one on the spot (name and days), without leaving the entry. The trip list is compact and searchable.
+- **Link to another entry**: the purchases are shown as in the Entries list, under their day, with a search.
+- **Trips moved into Charts**: the bottom bar is now Home, Entries and Charts. Charts shows the trips of the chosen period under the map, with "All trips" and "New trip".
+- **Map**: back to the theme's greys, with thin, readable names that keep clear of the pins. New pins in the theme's colour, with a soft glow, bigger where you spent more.
+- **Number pad**: bigger digits, no more + / − / 00 keys, and it slides away when closed.
+- "Bought online" takes less room, and the edit button next to the payment platforms is gone (they are managed in Settings).
+
 ## 2.2.0
 
 - **Amounts in the currency you paid in**: everywhere (lists, Home, credits and debts, the map, Charts, trips) an amount shows in its own currency, with the main-currency equivalent small below. Totals that mix currencies show the main-currency total, with each currency below. The equivalent can be turned off in Settings → Currencies.

@@ -830,7 +830,7 @@
     <string name="tour_settings_title">Impostazioni</string>
     <string name="tour_settings_text">Conti, categorie, valute, backup, sicurezza, aspetto e la guida completa. In alto c\'è una ricerca per trovare subito ogni impostazione.</string>
     <string name="tour_tabs_title">Le tre schede</string>
-    <string name="tour_tabs_text">Home per il riepilogo, Movimenti per l\'elenco completo con ricerca e filtri, Grafici per vedere dove vanno i soldi, Viaggi per i tuoi viaggi.</string>
+    <string name="tour_tabs_text">Home per il riepilogo, Movimenti per l\'elenco completo con ricerca e filtri, Grafici per vedere dove vanno i soldi (e i tuoi viaggi).</string>
     <string name="tour_end_title">Tutto qui!</string>
     <string name="tour_end_text">Movimenti e Grafici hanno il loro giro: parte la prima volta che li apri. Per qualsiasi dubbio apri Impostazioni → Guida: scrivi cosa vuoi fare e ti spiega come, passo per passo.</string>
     <string name="tour_step_of">Passo %1$d di %2$d</string>
@@ -973,7 +973,7 @@
     <string name="place_country_title">Paese</string>
     <string name="place_online">Online</string>
     <string name="place_online_hint">Comprato su un sito o un\'app</string>
-    <string name="trip_pick_hint">Il viaggio di quel giorno è evidenziato. I viaggi si creano nella scheda Viaggi.</string>
+    <string name="trip_pick_hint">Il viaggio di quel giorno è evidenziato. I viaggi si creano in Grafici, sotto la mappa.</string>
     <string name="trip_status_past">Passato</string>
     <string name="trip_covers_day">Quel giorno</string>
     <plurals name="trip_in_days">
@@ -1016,7 +1016,6 @@
     <string name="show_main_equivalent">Mostra l\'equivalente in %1$s</string>
     <string name="show_main_equivalent_hint">Gli importi si vedono nella valuta in cui hai pagato (es. US$ 50,00); sotto, in piccolo, quanto fanno in %1$s. Niente se hai pagato già in %1$s.</string>
     <string name="place_bought_online">Comprato online</string>
-    <string name="place_bought_online_hint">Su un sito o un\'app, anche per un posto vero (es. il biglietto del cinema)</string>
     <string name="place_store">Negozio</string>
     <string name="place_store_hint">Negozio, locale, ristorante o sito</string>
     <!-- 2.1: un pagamento diviso in categorie -->
@@ -1120,7 +1119,7 @@
     <string name="guide_split_bill_title">Un pagamento, più categorie</string>
     <string name="guide_split_bill_body">Un solo pagamento con dentro cose diverse (es. in un locale: ingresso, drink e cibo)?\n1. Inserisci il movimento con l\'importo intero e scegli la categoria principale.\n2. Accendi «Dividi in categorie».\n3. Aggiungi una parte per ogni altra categoria, con il suo importo.\n4. Alla categoria principale va il resto, così le parti fanno sempre il totale.\n• Resta un solo movimento, come nell\'elenco della banca; grafici e budget contano ogni parte nella sua categoria.</string>
     <string name="guide_trips_title">Viaggi</string>
-    <string name="guide_trips_body">La scheda Viaggi segue quanto spendi in un viaggio.\n1. Tocca + e dagli un nome, i giorni e, se vuoi, la città.\n2. Imposta un limite di spesa per tutto il viaggio e, se vuoi, limiti per categoria (es. cibo, trasporti).\n3. I movimenti fatti in quei giorni entrano nel viaggio da soli (puoi cambiarlo in ogni movimento). Quelli già inseriti in quei giorni si aggiungono con un tocco.\n• Ogni viaggio ha un Riepilogo (speso, al giorno, ogni categoria con il suo limite) e il suo elenco Movimenti, solo con quelli del viaggio.\n• Nella scheda Movimenti quelli dei viaggi sono segnati con una valigia; il filtro «Nascondi viaggi» li toglie.</string>
+    <string name="guide_trips_body">I viaggi sono in Grafici, sotto la mappa: seguono quanto spendi in un viaggio. «Tutti i viaggi» apre l\'elenco.\n1. Tocca «Nuovo viaggio» (o + nell\'elenco) e dagli un nome, i giorni e, se vuoi, la città.\n2. Imposta un limite di spesa per tutto il viaggio e, se vuoi, limiti per categoria (es. cibo, trasporti).\n3. I movimenti fatti in quei giorni entrano nel viaggio da soli (puoi cambiarlo in ogni movimento). Quelli già inseriti in quei giorni si aggiungono con un tocco.\n• Ogni viaggio ha un Riepilogo (speso, al giorno, ogni categoria con il suo limite) e il suo elenco Movimenti, solo con quelli del viaggio.\n• Nella scheda Movimenti quelli dei viaggi sono segnati con una valigia; il filtro «Nascondi viaggi» li toglie.</string>
     <string name="guide_settle_title">Segnare un credito come saldato</string>
     <string name="guide_settle_body">In Crediti e debiti tocca «Saldato» su un credito:\n1. Controlla l\'importo, il conto su cui sono arrivati i soldi e la data.\n2. Tocca «Registra entrata»: il movimento viene creato, collegato al credito, e il credito si chiude.\n• Per un tuo debito, «Registra uscita» apre il movimento pronto da salvare.\n• «Chiudi senza movimento» è per i soldi lasciati perdere.\n• Un credito chiuso a mano prima, senza niente registrato, mostra «Registra entrata» in «Mostra saldati»: un tocco e si sistema.</string>
     <string name="guide_map_title">Mappa delle spese</string>
@@ -1134,4 +1133,34 @@
         <item quantity="one">%1$d negozio senza città</item>
         <item quantity="other">%1$d negozi senza città</item>
     </plurals>
+
+    <!-- Il modulo del movimento a gruppi (6 dic 2026) -->
+    <string name="kind_transfer_short">Trasferimento</string>
+    <string name="income_to_title">Ricevuto su</string>
+    <string name="transfer_from_title">Da quale conto</string>
+    <string name="transfer_to_title">Su quale conto</string>
+    <string name="more_options">Opzioni aggiuntive</string>
+    <string name="trip_row">Viaggio</string>
+    <string name="extra_row">Commissione o rimborso</string>
+    <string name="date_other">Altro giorno</string>
+    <string name="trips_all">Tutti i viaggi…</string>
+    <string name="options_other">Altro</string>
+    <string name="links_title">Collegamenti</string>
+    <string name="linked_short">Collegato</string>
+    <string name="debt_short">Credito o debito</string>
+    <string name="trips_see_all">Tutti i viaggi</string>
+    <string name="trips_none_in_period">Nessun viaggio in questo periodo.</string>
+    <string name="via_row">Pagato tramite</string>
+    <string name="fee_row">Commissione pagata</string>
+    <string name="refund_row">Rimborso ricevuto</string>
+    <string name="none_f">Nessuna</string>
+    <string name="fee_sheet_hint">Quanto ti hanno fatto pagare in più la banca o la carta per questo pagamento (es. all\'estero). Si salva insieme al pagamento, nella categoria Commissioni.</string>
+    <string name="refund_sheet_hint">Soldi di questo pagamento che ti sono tornati indietro.</string>
+    <string name="remove_it">Togli</string>
+    <string name="via_add_new">Nuova piattaforma</string>
+    <string name="trip_from">Dal</string>
+    <string name="trip_to">Al</string>
+    <string name="refund_all">Tutto</string>
+    <string name="refund_half">Metà</string>
+    <string name="link_search_hint">Cerca per negozio, categoria, descrizione</string>
 </resources>

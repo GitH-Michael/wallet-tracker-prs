@@ -646,12 +646,13 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
      * Saves a new entry and one entry linked to it (its fee or its refund) together: both, or neither.
      * [child] gets the new entry's id as its link.
      */
-    fun insertWithLinked(t: Txn, child: Txn): Long = inTransaction { db ->
+    fun insertWithLinked(t: Txn, child: Txn): Long = insertWithLinked(t, listOf(child))
+
+    /** A payment and the entries that belong to it (its fee, its refund…), saved together, each linked to it. */
+    fun insertWithLinked(t: Txn, children: List<Txn>): Long = inTransaction { db ->
         val id = upsertTxnIn(db, t)
-        upsertTxnIn(db, child.copy(
-            id = 0, linkedTo = id,
-            createdAt = (if (t.createdAt == 0L) System.currentTimeMillis() else t.createdAt) + 1,
-        ))
+        val base = if (t.createdAt == 0L) System.currentTimeMillis() else t.createdAt
+        children.forEachIndexed { i, child -> upsertTxnIn(db, child.copy(id = 0, linkedTo = id, createdAt = base + 1 + i)) }
         id
     }
     fun upsertRecurring(r: Recurring): Long = inTransaction { upsertRecurringIn(it, r) }

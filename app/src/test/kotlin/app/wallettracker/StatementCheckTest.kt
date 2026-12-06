@@ -8,14 +8,13 @@ import app.wallettracker.data.statements.Statement
 import app.wallettracker.data.statements.StatementLine
 import app.wallettracker.domain.ImportPlanner
 import app.wallettracker.domain.StatementCheck
-import app.wallettracker.ui.evalSum
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
-/** Version 2.2: checking an account against a bank statement, and the number pad's quick sums. */
+/** Version 2.2: checking an account against a bank statement. */
 class StatementCheckTest {
     private val d0 = LocalDate.of(2026, 11, 1).toEpochDay()
     private val bank = Account(id = 1, name = "Banca", currency = "EUR", startBalance = 100_000, color = 0)
@@ -75,13 +74,5 @@ class StatementCheckTest {
         assertEquals(2_000L, StatementCheck.effectOn(topUp, 2))
         assertEquals(100_000L - 2_050, StatementCheck.balanceAt(data(topUp), 1, d0))
         assertEquals(100_000L, StatementCheck.balanceAt(data(topUp), 1, d0 - 1))
-    }
-
-    @Test
-    fun numberPadAddsUp() {
-        assertEquals(0, java.math.BigDecimal("15.50").compareTo(evalSum("12,50+3")))
-        assertEquals(0, java.math.BigDecimal("9").compareTo(evalSum("10−1")))
-        assertEquals(0, java.math.BigDecimal("0.5").compareTo(evalSum(",5")))
-        assertNull(evalSum(""))
     }
 }

@@ -15,6 +15,8 @@ import androidx.compose.material3.Switch
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.draw.scale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -141,27 +143,10 @@ fun PlaceBlock(
     }
 }
 
-/** "Bought online": a website or an app, also for a real place (a cinema ticket bought on its site). */
+/** "Bought online" (a website or an app, also for a real place): one slim row, the whole row toggles it. */
 @Composable
-fun OnlineSwitch(online: Boolean, onChange: (Boolean) -> Unit) {
-    Surface(
-        onClick = { onChange(!online) },
-        shape = WShape.field,
-        color = if (online) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, if (online) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth().animateContentSize(),
-    ) {
-        Row(Modifier.padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Language, null, tint = if (online) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.place_bought_online), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                Text(stringResource(R.string.place_bought_online_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Switch(checked = online, onCheckedChange = onChange)
-        }
-    }
-}
+fun OnlineSwitch(online: Boolean, onChange: (Boolean) -> Unit) =
+    SwitchRow(stringResource(R.string.place_bought_online), Icons.Rounded.Language, online, onChange)
 
 /**
  * A text field with suggestions under it, as one block. The list opens while typing and closes the moment
@@ -246,17 +231,18 @@ fun CityCountryRow(data: AppData, place: PlaceValue, onPlace: (PlaceValue) -> Un
         },
         startPicked = place.city.isNotBlank(),
         field = { mod, change ->
+            val clear: @Composable () -> Unit = {
+                if (text.isNotEmpty()) IconButton(onClick = { text = ""; onPlace(place.copy(city = "")) }) {
+                    Icon(Icons.Rounded.Close, stringResource(R.string.clear))
+                }
+            }
             OutlinedTextField(
                 value = text,
                 onValueChange = change,
                 label = { Text(stringResource(R.string.place_city)) },
                 placeholder = { Text(stringResource(R.string.place_city_hint)) },
                 leadingIcon = { Icon(Icons.Rounded.LocationCity, null) },
-                trailingIcon = {
-                    if (text.isNotEmpty()) IconButton(onClick = { text = ""; onPlace(place.copy(city = "")) }) {
-                        Icon(Icons.Rounded.Close, stringResource(R.string.clear))
-                    }
-                },
+                trailingIcon = clear,
                 singleLine = true,
                 modifier = mod,
                 shape = WShape.field,
@@ -314,6 +300,7 @@ private fun CountryBox(country: String, onClick: () -> Unit) {
         }
     }
 }
+
 
 /** Every country with a search; the user's own countries first. */
 @Composable
@@ -373,13 +360,14 @@ fun StoreField(data: AppData, store: String, categoryId: Long?, subcategoryId: L
         onPick = { p -> onChange(p); onPicked(p) },
         startPicked = store.isNotBlank(),
         field = { mod, change ->
+            val clear: @Composable () -> Unit = { if (store.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Rounded.Close, stringResource(R.string.clear)) } }
             OutlinedTextField(
                 value = store,
                 onValueChange = change,
                 label = { Text(stringResource(R.string.place_store)) },
                 placeholder = { Text(stringResource(R.string.place_store_hint)) },
                 leadingIcon = { Icon(Icons.Rounded.Storefront, null) },
-                trailingIcon = { if (store.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Rounded.Close, stringResource(R.string.clear)) } },
+                trailingIcon = clear,
                 singleLine = true,
                 modifier = mod,
                 shape = WShape.field,

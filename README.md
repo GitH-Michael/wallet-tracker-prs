@@ -32,7 +32,7 @@ All the details are in [PRIVACY.md](PRIVACY.md).
 - **Where you spent**: city, country and "bought online" for each entry, with suggestions from 150,000+ towns that work offline.
 - **Amounts as paid**: each amount in the currency you paid in, with your main currency small below (optional).
 - **Check against a bank statement**: see what's missing in the app and whether the balance matches the bank's.
-- **Trips**: a trip to a city with its own budget, limits for each category, and its own list of entries.
+- **Trips** (in Charts): a trip to a city with its own budget, limits for each category, and its own list of entries.
 - **Credits and debts**: who owes you and whom you owe, with an address book, due dates and reminders; split a bill with friends. Marking a credit as paid records the money that came in.
 - **Budgets, savings goals, recurring bills** with reminders.
 - **Charts**, a political world map with pins on the cities where you spent, and a monthly summary.

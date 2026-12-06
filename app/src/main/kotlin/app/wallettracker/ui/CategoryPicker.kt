@@ -32,6 +32,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Category as CategoryIcon
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -150,8 +152,9 @@ fun CategoryFields(
 }
 
 /**
- * Category and sub-category in ONE field ("Cibo › Drinks"), for the parts of a bill divided into categories.
- * Same menu as [CategoryFields]: picking a category that has sub-categories goes on to them.
+ * Category and sub-category in ONE field ("Cibo › Drinks"): the entry form (the user's choice, 6 Dec 2026) and
+ * the parts of a bill divided into categories. Same menu as [CategoryFields]: picking a category that has
+ * sub-categories goes on to them; with [onCreateCategory] / [onCreateSubcategory] new ones can be made in it.
  */
 @Composable
 fun CompactCategoryField(
@@ -162,6 +165,8 @@ fun CompactCategoryField(
     isError: Boolean,
     data: app.wallettracker.data.AppData?,
     modifier: Modifier = Modifier,
+    onCreateCategory: (suspend (String, Map<String, String>) -> Long)? = null,
+    onCreateSubcategory: (suspend (categoryId: Long, name: String, icon: String, color: Int?, names: Map<String, String>) -> Long)? = null,
     onChange: (categoryId: Long?, subcategoryId: Long?) -> Unit,
 ) {
     val ctx = LocalContext.current
@@ -176,26 +181,31 @@ fun CompactCategoryField(
             placeholder = stringResource(R.string.choose_category),
             leading = category?.let { { IconBadge(CategoryIcons.get(it.icon), Color(it.color), size = 28.dp) } },
             isError = isError && (category == null || needsSub),
+            icon = Icons.Rounded.CategoryIcon,
         ) { open = true }
     }
     if (open) {
         CategoryMenu(
             categories = categories, subcategories = subcategories, startIn = null,
-            onCreateCategory = null, onCreateSubcategory = null, data = data,
+            onCreateCategory = onCreateCategory, onCreateSubcategory = onCreateSubcategory, data = data,
             onPick = { c, s -> onChange(c, s); open = false },
             onDismiss = { open = false },
         )
     }
 }
 
-/** Looks like a text field; tapping it opens the menu. */
+/**
+ * Looks like a text field; tapping it opens a menu (a list, a calendar). The entry form uses it for every
+ * field that's picked rather than typed, so they all look the same.
+ */
 @Composable
-private fun PickerField(
+fun PickerField(
     label: String,
     value: String?,
     placeholder: String,
     leading: (@Composable () -> Unit)?,
     isError: Boolean,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     onClick: () -> Unit,
 ) {
     val border = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline
@@ -206,10 +216,13 @@ private fun PickerField(
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (leading != null) {
                 leading()
                 Spacer(Modifier.width(12.dp))
+            } else if (icon != null) {
+                Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(14.dp))
             }
             Column(Modifier.weight(1f)) {
                 Text(label, style = MaterialTheme.typography.labelMedium, color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)

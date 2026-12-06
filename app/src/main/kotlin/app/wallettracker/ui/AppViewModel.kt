@@ -380,6 +380,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun saveTxn(t: Txn) = repo.saveTxn(t)
     fun saveTxnWithFee(t: Txn, feeCents: Long) = repo.saveTxnWithFee(t, feeCents)
     fun saveTxnWithLinked(t: Txn, child: Txn) = repo.saveTxnWithLinked(t, child)
+    fun saveTxnWithLinked(t: Txn, children: List<Txn>) = repo.saveTxnWithLinked(t, children)
     fun abroad(accountId: Long) = prefs.abroad(accountId)
     fun setAbroad(accountId: Long, on: Boolean) = prefs.setAbroad(accountId, on)
     fun deleteTxn(id: Long) = repo.deleteTxn(id)

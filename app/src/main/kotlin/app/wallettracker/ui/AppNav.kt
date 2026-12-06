@@ -107,12 +107,12 @@ private val tabs = listOf(
     Tab(Routes.HOME, R.string.tab_home, Icons.Rounded.Home),
     Tab(Routes.ENTRIES, R.string.tab_entries, Icons.Rounded.Receipt),
     Tab(Routes.CHARTS, R.string.tab_charts, Icons.Rounded.PieChart),
-    Tab(Routes.TRIPS, R.string.tab_trips, Icons.Rounded.Luggage),
+    // Viaggi was a tab until 6 Dec 2026: now it's in Grafici (the user's choice), its list a page of its own.
 )
 
 /** Both are tabs of the bottom bar (no slide between them). */
 private fun isTabSwitch(from: String?, to: String?): Boolean {
-    val tabs = setOf(Routes.HOME, Routes.ENTRIES, Routes.CHARTS, Routes.TRIPS, Routes.SETTINGS)
+    val tabs = setOf(Routes.HOME, Routes.ENTRIES, Routes.CHARTS, Routes.SETTINGS)
     return from in tabs && to in tabs
 }
 
@@ -166,8 +166,8 @@ fun AppNav(vm: AppViewModel) {
             app.wallettracker.ui.screens.GuideAction.TOUR -> { nav.popBackStack(Routes.HOME, inclusive = false); vm.startTour(Tours.HOME) }
             app.wallettracker.ui.screens.GuideAction.TOUR_ENTRIES -> { nav.openTab(Routes.ENTRIES); vm.startTour(Tours.ENTRIES) }
             app.wallettracker.ui.screens.GuideAction.TOUR_CHARTS -> { nav.openTab(Routes.CHARTS); vm.startTour(Tours.CHARTS) }
-            app.wallettracker.ui.screens.GuideAction.TOUR_TRIPS -> { nav.openTab(Routes.TRIPS); vm.startTour(Tours.TRIPS) }
-            app.wallettracker.ui.screens.GuideAction.TRIPS -> nav.openTab(Routes.TRIPS)
+            app.wallettracker.ui.screens.GuideAction.TOUR_TRIPS -> { nav.navigate(Routes.TRIPS); vm.startTour(Tours.TRIPS) }
+            app.wallettracker.ui.screens.GuideAction.TRIPS -> nav.navigate(Routes.TRIPS)
             app.wallettracker.ui.screens.GuideAction.MAP -> nav.navigate(Routes.map(false))
             app.wallettracker.ui.screens.GuideAction.TOUR_SETTINGS -> {
                 if (!nav.popBackStack(Routes.SETTINGS, inclusive = false)) nav.navigate(Routes.SETTINGS)
@@ -290,7 +290,8 @@ fun AppNav(vm: AppViewModel) {
                 TransactionsScreen(vm, onAdd = { nav.navigate(Routes.edit()) }, onOpenTx = { detailsId = it })
             }
             composable(Routes.CHARTS) {
-                ChartsScreen(vm, onOpenFiltered = { nav.openTab(Routes.ENTRIES) }, onSummary = { nav.navigate(Routes.SUMMARY) }, onOpenMap = { nav.navigate(Routes.map(it)) }, onStoreCities = { nav.navigate(Routes.STORE_CITIES) })
+                ChartsScreen(vm, onOpenFiltered = { nav.openTab(Routes.ENTRIES) }, onSummary = { nav.navigate(Routes.SUMMARY) }, onOpenMap = { nav.navigate(Routes.map(it)) }, onStoreCities = { nav.navigate(Routes.STORE_CITIES) },
+                    onTrips = { nav.navigate(Routes.TRIPS) }, onOpenTrip = { nav.navigate(Routes.trip(it)) }, onNewTrip = { nav.navigate(Routes.tripEdit()) })
             }
             composable(Routes.STORE_CITIES) {
                 app.wallettracker.ui.screens.StoreCitiesScreen(vm, onBack = { nav.popBackStack() })
@@ -299,7 +300,7 @@ fun AppNav(vm: AppViewModel) {
                 app.wallettracker.ui.screens.MapScreen(vm, e.arguments?.getBoolean("pin") ?: false, onBack = { nav.popBackStack() }, onOpenFiltered = { nav.openTab(Routes.ENTRIES) })
             }
             composable(Routes.TRIPS) {
-                app.wallettracker.ui.screens.TripsScreen(vm, onNew = { nav.navigate(Routes.tripEdit()) }, onOpen = { nav.navigate(Routes.trip(it)) })
+                app.wallettracker.ui.screens.TripsScreen(vm, onBack = { nav.popBackStack() }, onNew = { nav.navigate(Routes.tripEdit()) }, onOpen = { nav.navigate(Routes.trip(it)) })
             }
             composable(Routes.TRIP, arguments = listOf(navArgument("id") { type = NavType.LongType; defaultValue = 0L })) { e ->
                 val id = e.arguments?.getLong("id") ?: 0L
