@@ -32,3 +32,4 @@ keystore.properties
 
 # Tests that use the maintainer's real data (bank statements, backups) stay on the maintainer's computer
 /app/src/test/kotlin/app/wallettracker/local/
+!/tools/tor-probe/
