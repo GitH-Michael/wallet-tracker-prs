@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.3.1
+
+Fixes for exchange rates, contributed by GitH-Michael (pull requests 2–6). Thank you!
+
+- **A currency with no exchange rate yet is left out of totals** instead of being counted as if it were the main currency (100 in another currency no longer adds 100 € to the total). The "≈" line is hidden for it, and the warning on Home now says "Not counted in the total: no exchange rate yet for …". Once the rate is set or updated, everything counts again. The same goes for charts, budgets, credits and debts, trips and the Excel export (those cells stay blank).
+- **Changing the main currency to one with no rate** now clears the old rates (they can't be recalculated) instead of keeping them with the wrong meaning, and the confirm message says so.
+- A rate of 0 or less is never saved, and a transfer can no longer turn another currency's rate into 0.
+- **Restoring a backup** with a damaged exchange rate now skips just that rate instead of failing the whole restore.
+- Settling a credit or debt in a currency with no rate leaves the amount empty for you to type, instead of guessing it.
+
 ## 2.3.0
 
 - **A new "new entry" page**: everything is built from the same few pieces. The type of entry and the accounts are tiles of the same size (accounts two per row), the category and its sub-category are one field ("Food › Bar") with the description right under it, the date is "Today" or "Other day", and the place is the city with its country box and the store.

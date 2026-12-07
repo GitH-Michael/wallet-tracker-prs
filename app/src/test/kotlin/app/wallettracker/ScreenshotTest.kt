@@ -131,6 +131,10 @@ class ScreenshotTest {
     @Before
     fun setUp() {
         app = ApplicationProvider.getApplicationContext()
+        // The first composition in a cold JVM spends its time in Robolectric's class instrumentation; on a
+        // loaded machine that can pass Compose's 60 s idle limit. Give it more room. (GitH-Michael, PR 5.)
+        androidx.test.espresso.IdlingPolicies.setMasterPolicyTimeout(5, java.util.concurrent.TimeUnit.MINUTES)
+        androidx.test.espresso.IdlingPolicies.setIdlingResourceTimeout(5, java.util.concurrent.TimeUnit.MINUTES)
         runBlocking { withTimeout(20_000) { app.repo.data.first { it.loaded && it.accounts.isNotEmpty() } } }
     }
 

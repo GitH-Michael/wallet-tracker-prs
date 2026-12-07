@@ -320,8 +320,9 @@ private fun SettleDialog(
         ?: data.activeAccounts.firstOrNull()?.id
     var accountId by remember { mutableStateOf(defaultAcc) }
     val accCurrency = accountId?.let { data.accountById[it]?.currency } ?: d.currency
-    fun inAccount(cur: String) = if (cur == d.currency) remaining else data.fx.fromMain(data.fx.toMain(remaining, d.currency), cur)
-    var amountText by remember { mutableStateOf(Money.toInput(inAccount(accCurrency))) }
+    // What's left, in the account's currency; empty (the user types it) when there's no rate to convert with.
+    fun inAccount(cur: String): String = data.fx.convertOrNull(remaining, d.currency, cur)?.let { Money.toInput(it) } ?: ""
+    var amountText by remember { mutableStateOf(inAccount(accCurrency)) }
     var day by remember { mutableStateOf(java.time.LocalDate.now().toEpochDay()) }
     var pickDay by remember { mutableStateOf(false) }
     val cents = Money.parse(amountText) ?: 0L
@@ -354,7 +355,7 @@ private fun SettleDialog(
                         FilterChip(
                             selected = accountId == a.id,
                             onClick = {
-                                if (a.currency != accCurrency) amountText = Money.toInput(inAccount(a.currency))
+                                if (a.currency != accCurrency) amountText = inAccount(a.currency)
                                 accountId = a.id
                             },
                             label = { Text(a.name) },
@@ -566,7 +567,8 @@ fun PeopleScreen(vm: AppViewModel, onBack: () -> Unit) {
                     return when {
                         by.isEmpty() -> ""
                         by.size == 1 -> by.entries.first().let { (cur, v) ->
-                            formatMoney(v, cur, privacy) + if (showMain && cur != data.mainCurrency) " · ≈ " + formatMoney(data.fx.toMain(v, cur), data.mainCurrency, privacy) else ""
+                            formatMoney(v, cur, privacy) + (data.fx.toMainOrNull(v, cur)?.takeIf { showMain && cur != data.mainCurrency }
+                                ?.let { " · ≈ " + formatMoney(it, data.mainCurrency, privacy) } ?: "")
                         }
                         else -> formatMoney(by.entries.sumOf { (cur, v) -> data.fx.toMain(v, cur) }, data.mainCurrency, privacy) +
                             " (" + by.entries.joinToString(" + ") { (cur, v) -> formatMoney(v, cur, privacy) } + ")"

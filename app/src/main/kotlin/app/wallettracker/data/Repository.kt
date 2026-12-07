@@ -27,6 +27,12 @@ data class SetupPlan(
     val platforms: List<String> = emptyList(),
 )
 
+/** A rate can be stored and divided by only when it is above 0 and finite. */
+internal fun usableRate(v: Double) = v > 0.0 && v.isFinite()
+
+/** Whether changing the main currency to [newMain] re-expresses the rates (true) or clears them all (false). */
+fun AppData.keepsRatesOnMainChange(newMain: String): Boolean = rates[newMain]?.perMain?.let(::usableRate) == true
+
 /**
  * Single source of truth. Every change is written to SQLite on a background
  * thread, then the in-memory copy is refreshed so all screens update.
@@ -206,13 +212,19 @@ class Repository(private val context: Context, private val db: WalletDb) {
         if (entries.isNotEmpty()) db.postRecurring(entries, listOf(updated))
     }
 
-    fun setRate(currency: String, perMain: Double) = write { db.setRate(Rate(currency, perMain, System.currentTimeMillis())) }
+    /** Saves a rate; one of 0 or less (or not finite) is no rate, so it removes the stored one instead. */
+    fun setRate(currency: String, perMain: Double) = setRates(mapOf(currency to perMain))
 
-    /** Saves several rates at once (online update). */
+    /** Saves several rates at once (online update), with [setRate]'s rule for rates of 0 or less. */
     fun setRates(rates: Map<String, Double>) = write {
         val now = System.currentTimeMillis()
-        db.inTransaction { tx -> rates.forEach { (c, v) -> db.setRateIn(tx, Rate(c, v, now)) } }
+        db.inTransaction { tx ->
+            rates.forEach { (c, v) ->
+                if (usableRate(v)) db.setRateIn(tx, Rate(c, v, now)) else tx.delete("rates", "currency=?", arrayOf(c))
+            }
+        }
     }
+
     fun deleteRate(currency: String) = write { db.deleteRate(currency) }
 
     /** Changes the main currency and re-expresses every rate against the new one. */
@@ -222,13 +234,17 @@ class Repository(private val context: Context, private val db: WalletDb) {
         val now = System.currentTimeMillis()
         val pivot = d.rates[newMain]?.perMain // old-main units -> newMain units
         db.inTransaction { tx ->
-            if (pivot != null && pivot > 0) {
+            if (pivot != null && d.keepsRatesOnMainChange(newMain)) {
                 d.rates.values.filter { it.currency != newMain }.forEach {
                     db.setRateIn(tx, Rate(it.currency, it.perMain / pivot, now))
                 }
                 db.setRateIn(tx, Rate(d.mainCurrency, 1.0 / pivot, now))
+                tx.delete("rates", "currency=?", arrayOf(newMain))
+            } else {
+                // The new main currency has no usable rate: the old rates (per old main unit) can't be
+                // re-expressed, and kept as they are they would give wrong amounts. All become no rate.
+                tx.delete("rates", null, null)
             }
-            tx.delete("rates", "currency=?", arrayOf(newMain))
         }
         db.setMeta("main_currency", newMain)
     }

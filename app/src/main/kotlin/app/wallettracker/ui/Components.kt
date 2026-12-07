@@ -145,11 +145,13 @@ fun MoneyText(
 /** Whether amounts paid in another currency also show the main-currency equivalent, small (Settings → Currencies). */
 val LocalShowMain = staticCompositionLocalOf { true }
 
-/** "≈ € 12,30" for an amount paid in [currency], or "" when it's the main currency or the setting is off. */
+/** "≈ € 12,30" for an amount paid in [currency], or "" when it's the main currency, the setting is off or there's no rate yet. */
 @Composable
-fun mainEquivalent(cents: Long, currency: String, data: app.wallettracker.data.AppData, sign: Sign = Sign.NONE): String =
-    if (!LocalShowMain.current || currency.isBlank() || currency == data.mainCurrency) ""
-    else "≈ " + formatMoney(data.fx.toMain(cents, currency), data.mainCurrency, LocalPrivacy.current, sign)
+fun mainEquivalent(cents: Long, currency: String, data: app.wallettracker.data.AppData, sign: Sign = Sign.NONE): String {
+    if (!LocalShowMain.current || currency.isBlank() || currency == data.mainCurrency) return ""
+    val inMain = data.fx.toMainOrNull(cents, currency) ?: return ""
+    return "≈ " + formatMoney(inMain, data.mainCurrency, LocalPrivacy.current, sign)
+}
 
 /**
  * An amount as paid (the purchase's currency), and below it, small, the same in the main currency — only

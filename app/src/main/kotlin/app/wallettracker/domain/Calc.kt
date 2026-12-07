@@ -69,7 +69,7 @@ object Calc {
     fun totals(data: AppData, balances: Map<Long, Long> = balances(data)): Map<String, Long> =
         data.accounts.groupBy { it.currency }.mapValues { (_, list) -> list.sumOf { balances[it.id] ?: 0L } }
 
-    /** Everything converted to the main currency with the user's rates. */
+    /** Everything converted to the main currency with the user's rates; a currency with no rate yet is left out, not counted 1:1. */
     fun totalInMain(data: AppData, balances: Map<Long, Long> = balances(data)): Long =
         totals(data, balances).entries.sumOf { (cur, v) -> data.fx.toMain(v, cur) }
 

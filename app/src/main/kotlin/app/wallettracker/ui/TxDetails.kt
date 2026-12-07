@@ -169,8 +169,9 @@ fun TxDetailsContent(
                 else -> add(Triple(Icons.Rounded.AccountBalanceWallet, ctx.getString(if (t.kind == TxKind.INCOME) R.string.to_account else R.string.paid_with), data.accountById[t.accountId]?.name ?: "?"))
             }
             t.viaId?.let { data.platformById[it] }?.let { add(Triple(Icons.Rounded.SyncAlt, ctx.getString(R.string.via), it.name)) }
-            if (showMain && currency != data.mainCurrency && t.kind != TxKind.TRANSFER) {
-                add(Triple(Icons.Rounded.CurrencyExchange, ctx.getString(R.string.in_main_currency, data.mainCurrency), "≈ " + formatMoney(data.fx.toMain(t.amount, currency), data.mainCurrency, privacy, Sign.NONE)))
+            val inMain = data.fx.toMainOrNull(t.amount, currency)
+            if (showMain && currency != data.mainCurrency && t.kind != TxKind.TRANSFER && inMain != null) {
+                add(Triple(Icons.Rounded.CurrencyExchange, ctx.getString(R.string.in_main_currency, data.mainCurrency), "≈ " + formatMoney(inMain, data.mainCurrency, privacy, Sign.NONE)))
             }
             if (t.note.isNotBlank()) add(Triple(Icons.AutoMirrored.Rounded.Notes, ctx.getString(R.string.note_label), t.note.trim()))
             if (t.recurringId != null) add(Triple(Icons.Rounded.Info, ctx.getString(R.string.origin), ctx.getString(R.string.origin_recurring)))
