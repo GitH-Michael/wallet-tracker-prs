@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.2
+
+- **Bigger number pad**: the digits are now by far the biggest keys (larger figures, three wide columns, smaller gaps), like a phone keyboard. Delete and ✓ sit in a narrow column on the right.
+- **Date**: "Other day" is now the wide tile, "Today" the small one.
+- **Online purchases without a country**: with "Bought online" on, the country box says "Anywhere" and no country is saved, which suits subscriptions and apps that work anywhere. A country can still be picked for an online shop that belongs to one country, and the store remembers it next time. A city typed for an online purchase is kept (e.g. a cinema ticket bought on its site). The country list starts with "Anywhere (no country)".
+- Fixed: opening an online purchase saved without a country filled in the last country used, and saving it again added that country.
+
 ## 2.3.1
 
 Fixes for exchange rates, contributed by GitH-Michael (pull requests 2–6). Thank you!

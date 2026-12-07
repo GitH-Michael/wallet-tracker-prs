@@ -181,6 +181,8 @@ fun EditTransactionScreen(
     var date by rememberSaveable { mutableLongStateOf(LocalDate.now().toEpochDay()) }
     var note by rememberSaveable { mutableStateOf("") }
     var place by rememberSaveable { mutableStateOf("") } // the store
+    /** The country was picked for this entry (not just the last one used): an online purchase keeps it. */
+    var countryChosen by rememberSaveable { mutableStateOf(false) }
     var city by rememberSaveable { mutableStateOf("") }
     var country by rememberSaveable { mutableStateOf("") }
     var online by rememberSaveable { mutableStateOf(false) }
@@ -293,7 +295,9 @@ fun EditTransactionScreen(
             note = t.note
             place = t.place
             city = t.city
-            country = t.country.ifBlank { vm.lastCountry() }
+            // An online purchase saved without a country stays "Ovunque" (not the last country used).
+            country = if (t.online && t.country.isBlank()) "" else t.country.ifBlank { vm.lastCountry() }
+            countryChosen = t.country.isNotBlank()
             online = t.online
             tripId = t.tripId
             tripTouched = true
@@ -422,8 +426,15 @@ fun EditTransactionScreen(
                 link = if (isTransfer || linkedTo == null) null else link,
                 viaId = if (isTransfer) null else viaId?.takeIf { id -> data.platforms.any { it.id == id } },
                 debtId = if (isTransfer) null else debtId?.takeIf { id -> data.debts.any { it.id == id } },
-                city = if (isTransfer || online) "" else city.trim(),
-                country = if (isTransfer || online || city.isBlank()) "" else country,
+                // The city stays even when bought online (a cinema ticket on its site). An online purchase with no city has a
+                // country only when one was picked for it (a shop that sells in one country only); otherwise it's "anywhere" (a subscription).
+                city = if (isTransfer) "" else city.trim(),
+                country = when {
+                    isTransfer -> ""
+                    city.isNotBlank() -> country
+                    online && countryChosen -> country
+                    else -> ""
+                },
                 online = !isTransfer && online,
                 tripId = tripId?.takeIf { id -> data.tripById.containsKey(id) },
                 parts = if (catSplitting && categoryId != null) {
@@ -591,16 +602,21 @@ fun EditTransactionScreen(
                     FieldLabel(stringResource(R.string.place_where))
                     app.wallettracker.ui.CityCountryRow(
                         data, PlaceValue(city, country, online),
-                        onPlace = { city = it.city; country = it.country; online = it.online },
-                        onCountryChosen = { vm.setLastCountry(it) },
+                        onPlace = {
+                            val turnedOnline = it.online && !online
+                            city = it.city; country = it.country; online = it.online
+                            if (turnedOnline && !countryChosen && city.isBlank()) country = ""
+                        },
+                        onCountryChosen = { countryChosen = true; vm.setLastCountry(it) },
                     )
                     app.wallettracker.ui.StoreField(data, place, categoryId, subcategoryId, onChange = { place = it }) { picked ->
                         // A store used before brings its city, country and "online", unless a city is already there.
                         if (city.isBlank()) app.wallettracker.ui.storeHome(data, picked)?.let { home ->
                             city = home.city
-                            country = home.country.ifBlank { country }
+                            // Bought online with no city: that store's own country, or none ("anywhere"), never the default one.
+                            country = if (home.online && home.city.isBlank()) home.country else home.country.ifBlank { country }
                             online = home.online || online
-                            if (home.country.isNotBlank()) vm.setLastCountry(home.country)
+                            if (home.country.isNotBlank()) { countryChosen = true; vm.setLastCountry(home.country) }
                         }
                     }
                 }
@@ -655,7 +671,12 @@ fun EditTransactionScreen(
                 val refund = refundCents?.takeIf { it > 0 }
                 OptionRow(Icons.AutoMirrored.Rounded.Undo, stringResource(R.string.refund_row), refund?.let { formatMoney(it, currency, privacy) } ?: none, onClick = { editRefund = true }, valueStrong = refund != null)
             }
-            OptionSwitchRow(Icons.Rounded.Language, stringResource(R.string.place_bought_online), online) { online = it }
+            OptionSwitchRow(Icons.Rounded.Language, stringResource(R.string.place_bought_online), online) { on ->
+                online = on
+                // Online: no country unless one was picked for it ("Ovunque"); back in a shop: the usual country again.
+                if (on && !countryChosen && city.isBlank()) country = ""
+                if (!on && country.isBlank()) country = vm.lastCountry()
+            }
             if (kind == TxKind.EXPENSE) {
                 // One bill, several categories (e.g. a club: ticket, drinks and food on the same bill): the parts open under it.
                 OptionSwitchRow(Icons.Rounded.PieChart, stringResource(R.string.parts_toggle), catSplit) { on -> catSplit = on; if (on && partRows.isEmpty()) partRows.add(PartRow()) }
@@ -874,11 +895,14 @@ private fun AccountTiles(accounts: List<Account>, selected: Long?, onSelect: (Lo
     }
 }
 
-/** The day: "Oggi", or another day from the calendar (that tile then shows it). No "Ieri" (the user's choice). */
+/**
+ * The day: "Oggi", or another day from the calendar (that tile then shows it). No "Ieri" (the user's choice).
+ * "Altro giorno" is twice as wide: it's the one that matters (the user's wish, 7 Dec 2026).
+ */
 @Composable
 private fun DateTiles(date: Long, onPick: (Long) -> Unit, onCalendar: () -> Unit) {
     val today = LocalDate.now().toEpochDay()
-    ChoiceTiles(listOf(today, MORE), 2, isSelected = { if (it == MORE) date != today else it == date }, onClick = { if (it == MORE) onCalendar() else onPick(it) }) { d ->
+    ChoiceTiles(listOf(today, MORE), 2, weights = listOf(1f, 2f), isSelected = { if (it == MORE) date != today else it == date }, onClick = { if (it == MORE) onCalendar() else onPick(it) }) { d ->
         if (d == today) TileText(stringResource(R.string.today))
         else {
             Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(18.dp))

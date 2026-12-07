@@ -249,7 +249,7 @@ fun CityCountryRow(data: AppData, place: PlaceValue, onPlace: (PlaceValue) -> Un
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
             )
         },
-        side = { CountryBox(place.country) { pickCountry = true } },
+        side = { CountryBox(place.country, place.online) { pickCountry = true } },
     ) { o, pick ->
         val sub = listOf(o.region, Geo.countryName(o.country)).filter { it.isNotBlank() && it != o.city }.joinToString(", ")
         SuggestionRow(if (o.mine) Icons.Rounded.History else null, Geo.flag(o.country), o.city, sub, pick)
@@ -282,9 +282,9 @@ private fun SuggestionRow(icon: androidx.compose.ui.graphics.vector.ImageVector?
     }
 }
 
-/** The small box next to the city: the country's flag and code. */
+/** The small box next to the city: the country's flag and code; "Ovunque" for an online purchase with no country. */
 @Composable
-private fun CountryBox(country: String, onClick: () -> Unit) {
+private fun CountryBox(country: String, online: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick, shape = WShape.field,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
@@ -293,7 +293,8 @@ private fun CountryBox(country: String, onClick: () -> Unit) {
     ) {
         Column(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalArrangement = Arrangement.Center) {
             Text(stringResource(R.string.place_country), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            Text(
+            if (country.isBlank() && online) Text(stringResource(R.string.country_anywhere), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, maxLines = 1)
+            else Text(
                 if (country.isBlank()) "＋" else "${Geo.flag(country)} $country",
                 style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1,
             )
@@ -325,6 +326,18 @@ fun CountryPickerSheet(data: AppData, current: String, onDismiss: () -> Unit, on
             )
             Spacer(Modifier.height(6.dp))
             LazyColumn {
+                // No country: an online purchase that works anywhere (a subscription, an app).
+                if (q.isEmpty()) item(key = "-") {
+                    Row(
+                        Modifier.fillMaxWidth().clip(WShape.small).clickable { onPick("") }.padding(horizontal = 6.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.Language, null, Modifier.width(38.dp), tint = MaterialTheme.colorScheme.primary)
+                        Text(stringResource(R.string.country_none_row), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f),
+                            fontWeight = if (current.isBlank()) FontWeight.Bold else FontWeight.Normal)
+                    }
+                    HorizontalDivider()
+                }
                 items(list, key = { it }) { cc ->
                     Row(
                         Modifier.fillMaxWidth().clip(WShape.small).clickable { onPick(cc) }.padding(horizontal = 6.dp, vertical = 12.dp),

@@ -214,28 +214,30 @@ private fun KeypadPanel(state: KeypadState, target: KeypadTarget, modifier: Modi
         }
     }
 
-    // Big digits on three columns (the user's choice, 5 Dec 2026: no +, − or 00), delete and ✓ on the right:
+    // Like the GrapheneOS keyboard (the user's wish, 7 Dec 2026): the NUMBERS are the biggest keys, with big
+    // figures and small gaps; delete and ✓ share a narrow column on the right, each about one digit key in size.
     //   1 2 3 ⌫
-    //   4 5 6 ✓
+    //   4 5 6 ⌫
     //   7 8 9 ✓
     //   0 0 , ✓
-    val h = if (compact) 52.dp else 60.dp
-    val gap = 8.dp
-    BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = if (compact) 0.dp else 10.dp)) {
-        val w = (maxWidth - gap * 3) / 4
+    val h = if (compact) 54.dp else 64.dp
+    val gap = 6.dp
+    BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = if (compact) 0.dp else 8.dp)) {
+        val d = (maxWidth - gap * 3) / 3.5f // a digit key; the right column is half of one
+        val side = d / 2
         Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
             Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                 listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9")).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(gap)) { row.forEach { k -> Key(k, Modifier.width(w).height(h)) { press(k) } } }
+                    Row(horizontalArrangement = Arrangement.spacedBy(gap)) { row.forEach { k -> Key(k, Modifier.width(d).height(h)) { press(k) } } }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                    Key("0", Modifier.width(w * 2 + gap).height(h)) { press("0") }
-                    Key(sep.toString(), Modifier.width(w).height(h)) { press(sep.toString()) }
+                    Key("0", Modifier.width(d * 2 + gap).height(h)) { press("0") }
+                    Key(sep.toString(), Modifier.width(d).height(h)) { press(sep.toString()) }
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-                Key("⌫", Modifier.width(w).height(h), onLongClick = { press("C") }) { press("⌫") }
-                Key("✓", Modifier.width(w).height(h * 3 + gap * 2)) { press("✓") }
+                Key("⌫", Modifier.width(side).height(h * 2 + gap), onLongClick = { press("C") }) { press("⌫") }
+                Key("✓", Modifier.width(side).height(h * 2 + gap)) { press("✓") }
             }
         }
     }
@@ -260,9 +262,9 @@ private fun Key(k: String, modifier: Modifier, onLongClick: (() -> Unit)? = null
         contentAlignment = Alignment.Center,
     ) {
         when (k) {
-            "⌫" -> Icon(Icons.AutoMirrored.Rounded.Backspace, stringResource(R.string.keypad_delete), Modifier.size(28.dp), tint = fg)
-            "✓" -> Icon(Icons.Rounded.Check, stringResource(R.string.keypad_done), Modifier.size(34.dp), tint = fg)
-            else -> Text(k, color = fg, fontSize = 32.sp, fontWeight = FontWeight.Normal)
+            "⌫" -> Icon(Icons.AutoMirrored.Rounded.Backspace, stringResource(R.string.keypad_delete), Modifier.size(24.dp), tint = fg)
+            "✓" -> Icon(Icons.Rounded.Check, stringResource(R.string.keypad_done), Modifier.size(26.dp), tint = fg)
+            else -> Text(k, color = fg, fontSize = 40.sp, fontWeight = FontWeight.Normal)
         }
     }
 }

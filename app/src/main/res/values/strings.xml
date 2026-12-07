@@ -1167,4 +1167,6 @@
     <string name="refund_all">All of it</string>
     <string name="refund_half">Half</string>
     <string name="link_search_hint">Search by store, category, description</string>
+    <string name="country_anywhere">Anywhere</string>
+    <string name="country_none_row">Anywhere (no country)</string>
 </resources>

@@ -62,20 +62,22 @@ fun <T> ChoiceTiles(
     onClick: (T) -> Unit,
     modifier: Modifier = Modifier,
     centered: Boolean = true,
+    /** How wide each tile of a row is compared with the others (default: all the same). */
+    weights: List<Float>? = null,
     content: @Composable RowScope.(T) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items.chunked(columns).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { item ->
+                row.forEachIndexed { i, item ->
                     val sel = isSelected(item)
                     Surface(
                         onClick = { onClick(item) },
                         shape = WShape.field,
                         color = if (sel) scheme.primaryContainer else scheme.surface,
                         border = BorderStroke(1.dp, if (sel) scheme.primary else scheme.outline),
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { selected = sel },
+                        modifier = Modifier.weight(weights?.getOrNull(i) ?: 1f).heightIn(min = 48.dp).semantics { selected = sel },
                     ) {
                         Row(
                             Modifier.padding(horizontal = 12.dp, vertical = 8.dp),

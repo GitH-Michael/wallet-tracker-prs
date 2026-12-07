@@ -1164,4 +1164,6 @@
     <string name="refund_all">Tutto</string>
     <string name="refund_half">Metà</string>
     <string name="link_search_hint">Cerca per negozio, categoria, descrizione</string>
+    <string name="country_anywhere">Ovunque</string>
+    <string name="country_none_row">Ovunque (nessun paese)</string>
 </resources>

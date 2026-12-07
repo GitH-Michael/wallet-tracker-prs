@@ -1094,6 +1094,33 @@ class ScreenshotTest {
         captureScreen("62_link_list")
     }
 
+    /**
+     * Online purchases (7 Dec 2026): ticking "Comprato online" leaves the country out ("Ovunque") unless one is
+     * picked, and it's saved that way; a country picked by hand (an online shop that sells in one country) is kept.
+     */
+    @Test
+    fun online_without_country() {
+        withSampleData()
+        val d = app.repo.data.value
+        // A subscription bought online, saved with no country.
+        val sub = Txn(id = 900, kind = TxKind.EXPENSE, date = LocalDate.now().toEpochDay(), amount = 10_000, categoryId = d.categories.first { it.kind.name == "EXPENSE" }.id,
+            accountId = d.accounts.first().id, place = "Streaming", online = true, country = "", createdAt = 9_000)
+        runBlocking { app.repo.replaceAll(d.copy(transactions = listOf(sub) + d.transactions)) }
+        vm = AppViewModel(app)
+        // New entry: ticking "Comprato online" turns the country box into "Ovunque".
+        swap("63_online_anywhere") { androidx.compose.runtime.key("new") { EditTransactionScreen(vm, 0, TxKind.EXPENSE, {}) } }
+        compose.onNodeWithText("Opzioni aggiuntive").performScrollTo().performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithText("Comprato online").performScrollTo().performClick()
+        compose.onNodeWithText("Fatto").performScrollTo().performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithText("Ovunque").performScrollTo().assertExists()
+        capture("63_online_anywhere")
+        // The saved one opens as "Ovunque" too (not the last country used, which re-saving would have added).
+        swap("64_online_saved") { androidx.compose.runtime.key("saved") { EditTransactionScreen(vm, 900, null, {}) } }
+        compose.onNodeWithText("Ovunque").performScrollTo().assertExists()
+    }
+
     /** The entry form in each of the 5 themes: the tiles, and the "Opzioni aggiuntive" button standing out. */
     @Test
     @Config(qualifiers = "it-rIT-w400dp-h1100dp-xxhdpi")
