@@ -49,8 +49,9 @@ object Calc {
     fun balances(data: AppData): Map<Long, Long> {
         val m = HashMap<Long, Long>()
         data.accounts.forEach { m[it.id] = it.startBalance }
+        val crypto = data.cryptoIds
         fun add(id: Long?, v: Long) {
-            if (id != null) m[id] = (m[id] ?: 0L) + v
+            if (id != null && id !in crypto) m[id] = (m[id] ?: 0L) + v
         }
         for (t in data.transactions) when (t.kind) {
             TxKind.INCOME ->
@@ -62,6 +63,7 @@ object Calc {
                 add(t.toAccountId, t.received)
             }
         }
+        crypto.forEach { id -> m[id] = data.holdingsOf[id].orEmpty().sumOf { it.valueCents ?: 0L } }
         return m
     }
 

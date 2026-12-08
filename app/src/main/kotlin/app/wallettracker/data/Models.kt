@@ -9,7 +9,7 @@ enum class TxKind { EXPENSE, INCOME, TRANSFER }
 enum class CategoryKind { EXPENSE, INCOME }
 
 /** Kind of account; only changes the icon. */
-enum class AccountType { BANK, CARD, CREDIT_CARD, CASH, SAVINGS, OTHER }
+enum class AccountType { BANK, CARD, CREDIT_CARD, CASH, SAVINGS, OTHER, CRYPTO }
 
 /** How often a recurring entry repeats. */
 enum class Frequency { WEEKLY, MONTHLY, YEARLY }
@@ -35,7 +35,27 @@ data class Account(
      * a new expense paid with this account offers "Pagato in valuta estera", which adds the fee by itself.
      */
     val foreignFeePct: Double = 0.0,
-)
+) {
+    val isCrypto: Boolean get() = type == AccountType.CRYPTO
+}
+
+data class Holding(
+    val accountId: Long,
+    val symbol: String,
+    val amount: String,
+    val priceEur: String? = null,
+    val pricedAt: Long = 0,
+    val priceSource: String? = null,
+) {
+    val priceTyped: Boolean get() = priceEur != null && priceSource == null
+
+    val valueCents: Long?
+        get() {
+            val a = amount.toBigDecimalOrNull() ?: return null
+            val p = priceEur?.toBigDecimalOrNull() ?: return null
+            return a.multiply(p).movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).toLong()
+        }
+}
 
 /** Learned from the user's choices during imports: a shop/description key → what it is. */
 data class ImportRule(val key: String, val kind: TxKind, val categoryId: Long?, val subcategoryId: Long?)
@@ -303,7 +323,12 @@ data class AppData(
     val debts: List<Debt> = emptyList(),
     val trips: List<Trip> = emptyList(),
     val cityPins: List<CityPin> = emptyList(),
+    val holdings: List<Holding> = emptyList(),
 ) {
+    val holdingsOf: Map<Long, List<Holding>> by lazy { holdings.groupBy { it.accountId } }
+    val cryptoIds: Set<Long> by lazy { accounts.filter { it.isCrypto }.map { it.id }.toSet() }
+    val moneyAccounts: List<Account> by lazy { activeAccounts.filter { !it.isCrypto } }
+
     val personById: Map<Long, Person> by lazy { people.associateBy { it.id } }
     val tripById: Map<Long, Trip> by lazy { trips.associateBy { it.id } }
 
@@ -350,8 +375,11 @@ data class AppData(
     val fx: Fx by lazy { Fx(mainCurrency, rates) }
 
     /** Currency of an entry = currency of the account it used. */
-    fun currencyOf(t: Txn): String =
-        (t.accountId ?: t.splits.firstOrNull()?.accountId)?.let { accountById[it]?.currency } ?: mainCurrency
+    fun currencyOf(t: Txn): String {
+        val id = t.accountId ?: t.splits.firstOrNull()?.accountId
+        val side = if (id in cryptoIds && t.toAccountId != null) t.toAccountId else id
+        return side?.let { accountById[it]?.currency } ?: mainCurrency
+    }
 
     /** Currencies used by accounts that have no exchange rate yet. */
     val missingRates: List<String> by lazy {

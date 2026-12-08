@@ -27,6 +27,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
         upgradeToV7(db)
         upgradeToV8(db)
         upgradeToV9(db)
+        HoldingsDb.upgradeToV10(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -41,6 +42,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
             fillTranslations(db)
         }
         if (oldVersion < 9) upgradeToV9(db)
+        if (oldVersion < 10) HoldingsDb.upgradeToV10(db)
         // A version-3 database already has the sub-categories: just give the built-in ones their emoji.
         if (oldVersion == 3) fillDefaultEmojis(db)
         // Versions 3–5 already have them: give the built-in ones their icon (category style).
@@ -615,7 +617,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
             mainCurrency = meta["main_currency"] ?: "EUR",
             rates = rates, budgets = budgets, recurring = recurring, loaded = true,
             subcategories = subcategories, importRules = rules, inbox = inbox, goals = goals, platforms = platforms, people = people, debts = debts,
-            trips = trips, cityPins = pins,
+            trips = trips, cityPins = pins, holdings = HoldingsDb.load(db),
         )
     }
 
@@ -692,7 +694,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
 
     /** Replaces every table with the given data, keeping ids (used by backup import). */
     fun replaceAll(data: AppData) = inTransaction { db ->
-        listOf("split_parts", "category_parts", "transactions", "trips", "city_pins", "budgets", "recurring", "rates", "meta", "import_rules", "inbox", "goals", "platforms", "debts", "people", "subcategories", "categories", "accounts").forEach {
+        listOf("holdings", "split_parts", "category_parts", "transactions", "trips", "city_pins", "budgets", "recurring", "rates", "meta", "import_rules", "inbox", "goals", "platforms", "debts", "people", "subcategories", "categories", "accounts").forEach {
             db.delete(it, null, null)
         }
         data.trips.forEach { db.insertOrThrow("trips", null, tripValues(it).apply { put("id", it.id) }) }
@@ -704,6 +706,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
         data.importRules.forEach { upsertRuleIn(db, it) }
         data.inbox.forEach { db.insertOrThrow("inbox", null, inboxValues(it).apply { put("id", it.id) }) }
         data.accounts.forEach { db.insertOrThrow("accounts", null, accountValues(it).apply { put("id", it.id) }) }
+        data.holdings.forEach { HoldingsDb.insert(db, it) }
         data.categories.forEach { db.insertOrThrow("categories", null, categoryValues(it).apply { put("id", it.id) }) }
         data.subcategories.forEach { db.insertOrThrow("subcategories", null, subcategoryValues(it).apply { put("id", it.id) }) }
         data.transactions.forEach { t ->
@@ -733,6 +736,14 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
     // ---------- helpers usable inside inTransaction ----------
 
     fun upsertAccountIn(db: SQLiteDatabase, a: Account): Long = upsertIn(db, "accounts", a.id, accountValues(a))
+
+    fun saveCryptoAccount(a: Account, holdings: List<Holding>): Long = inTransaction { db ->
+        val id = upsertAccountIn(db, a)
+        HoldingsDb.replaceFor(db, id, holdings)
+        id
+    }
+
+    fun updateHoldings(holdings: List<Holding>) = inTransaction { db -> holdings.forEach { HoldingsDb.insert(db, it) } }
     fun upsertCategoryIn(db: SQLiteDatabase, c: Category): Long = upsertIn(db, "categories", c.id, categoryValues(c))
     fun upsertRecurringIn(db: SQLiteDatabase, r: Recurring): Long = upsertIn(db, "recurring", r.id, recurringValues(r))
 
@@ -824,7 +835,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
     private fun Cursor.stringOrNull(i: Int): String? = if (isNull(i)) null else getString(i)
 
     companion object {
-        const val DB_VERSION = 9
+        const val DB_VERSION = 10
 
         /** Key of a city on the map: its name without accents or case, and its country. */
         fun pinKey(city: String, country: String): String = Geo.norm(city) + "|" + country

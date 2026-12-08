@@ -10,7 +10,7 @@ import org.json.JSONObject
  */
 object Backup {
     private const val FORMAT = "wallettracker-backup"
-    private const val VERSION = 8 // 3 = sub-categories, 4 = their emoji and colour, 5 = bank import, 6 = savings goals, 7 = places, 8 = cities, trips, bills divided into categories
+    private const val VERSION = 9 // 9 = crypto holdings, 3 = sub-categories, 4 = their emoji and colour, 5 = bank import, 6 = savings goals, 7 = places, 8 = cities, trips, bills divided into categories
 
     fun export(data: AppData): String {
         val root = JSONObject()
@@ -76,6 +76,14 @@ object Backup {
                     put("id", t.id); put("name", t.name); put("startDate", t.startDate); put("endDate", t.endDate); put("city", t.city)
                     put("country", t.country); put("currency", t.currency); put("budget", t.budget); put("note", t.note); put("createdAt", t.createdAt)
                     put("limits", JSONObject().apply { t.limits.forEach { (k, v) -> put(k.toString(), v) } })
+                })
+            }
+        })
+        root.put("holdings", JSONArray().apply {
+            data.holdings.forEach { h ->
+                put(JSONObject().apply {
+                    put("accountId", h.accountId); put("symbol", h.symbol); put("amount", h.amount)
+                    h.priceEur?.let { put("priceEur", it) }; put("pricedAt", h.pricedAt); h.priceSource?.let { put("priceSource", it) }
                 })
             }
         })
@@ -283,6 +291,16 @@ object Backup {
             accounts, categories, txns, main, rates, budgets, recurring, loaded = true,
             subcategories = subcategories, importRules = rules, inbox = inbox, goals = goals, platforms = platforms, people = people, debts = debts,
             trips = trips, cityPins = pins,
+            holdings = root.optJSONArray("holdings")?.objects()?.mapNotNull { o ->
+                val accountId = o.getLong("accountId")
+                if (accounts.none { it.id == accountId && it.isCrypto }) return@mapNotNull null
+                Holding(
+                    accountId = accountId, symbol = o.getString("symbol"),
+                    amount = o.getString("amount").takeIf { it.toBigDecimalOrNull() != null } ?: return@mapNotNull null,
+                    priceEur = o.optString("priceEur").takeIf { it.toBigDecimalOrNull() != null },
+                    pricedAt = o.optLong("pricedAt"), priceSource = if (o.has("priceSource")) o.getString("priceSource") else null,
+                )
+            }?.distinctBy { it.accountId to it.symbol } ?: emptyList(),
         ).let { d ->
             // A link, platform or trip pointing to something not in the file is simply dropped.
             d.copy(transactions = d.transactions.map { t ->

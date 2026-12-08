@@ -88,6 +88,12 @@ class Repository(private val context: Context, private val db: WalletDb) {
         }
     }
 
+    fun saveCryptoAccount(a: Account, holdings: List<Holding>) = write {
+        db.saveCryptoAccount(a.copy(currency = "EUR", startBalance = 0, foreignFeePct = 0.0), holdings)
+    }
+
+    fun updateHoldings(holdings: List<Holding>) = write { db.updateHoldings(holdings) }
+
     /** Setting a (new) starting balance also sets its date: older bank lines are then treated as history. */
     fun saveAccount(a: Account) = write {
         val old = _data.value.accountById[a.id]

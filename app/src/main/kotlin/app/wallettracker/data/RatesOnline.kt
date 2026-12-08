@@ -113,10 +113,10 @@ object RatesOnline {
     }
 
     /** HTTPS through Orbot: SOCKS5 with the site *name* (Tor resolves it), then TLS with full certificate checks. */
-    private fun getViaTor(url: URL): String {
+    internal fun getViaTor(url: URL, auth: Pair<String, String>? = null): String {
         val host = url.host
         val raw = try {
-            socksConnect("127.0.0.1", TOR_PORT, host, 443)
+            socksConnect("127.0.0.1", TOR_PORT, host, 443, auth)
         } catch (e: ConnectException) {
             throw TorUnavailable()
         }
@@ -131,16 +131,24 @@ object RatesOnline {
     }
 
     /** Opens a TCP connection to [host]:[port] through a SOCKS5 proxy, sending the name (not an address). */
-    internal fun socksConnect(proxyHost: String, proxyPort: Int, host: String, port: Int): Socket {
+    internal fun socksConnect(proxyHost: String, proxyPort: Int, host: String, port: Int, auth: Pair<String, String>? = null): Socket {
         val s = Socket()
         try {
             s.connect(InetSocketAddress(proxyHost, proxyPort), 10_000)
             s.soTimeout = 60_000
             val out = s.getOutputStream()
             val inp = s.getInputStream()
-            out.write(byteArrayOf(5, 1, 0)); out.flush() // version 5, one method: no authentication
+            val method: Byte = if (auth == null) 0 else 2
+            out.write(byteArrayOf(5, 1, method)); out.flush()
             val hello = inp.readN(2)
-            require(hello[0] == 5.toByte() && hello[1] == 0.toByte()) { "SOCKS refused" }
+            require(hello[0] == 5.toByte() && hello[1] == method) { "SOCKS refused" }
+            if (auth != null) {
+                val user = auth.first.toByteArray(Charsets.US_ASCII)
+                val pass = auth.second.toByteArray(Charsets.US_ASCII)
+                require(user.size in 1..255 && pass.size in 1..255)
+                out.write(byteArrayOf(1, user.size.toByte()) + user + byteArrayOf(pass.size.toByte()) + pass); out.flush()
+                require(inp.readN(2)[1] == 0.toByte()) { "SOCKS login refused" }
+            }
             val name = host.toByteArray(Charsets.US_ASCII)
             require(name.size in 1..255)
             out.write(byteArrayOf(5, 1, 0, 3, name.size.toByte()) + name + byteArrayOf((port shr 8).toByte(), port.toByte())); out.flush()
