@@ -185,18 +185,18 @@ object ImportPlanner {
      * withdrawals (the cash account, if there's exactly one) and for top-ups / own transfers.
      */
     private fun transferCounterpart(l: StatementLine, accountId: Long, data: AppData, rules: Map<String, Long>): Long? {
-        rules[key(l.description)]?.takeIf { id -> id != accountId && data.activeAccounts.any { it.id == id } }?.let { return it }
+        rules[key(l.description)]?.takeIf { id -> id != accountId && data.moneyAccounts.any { it.id == id } }?.let { return it }
         val d = " " + app.wallettracker.data.statements.TableImport.text(l.description + " " + l.bankType.replace('_', ' ')).lowercase() + " "
         // Another of the user's accounts named in the text: every word of its name, and at least one distinctive word
         // ("Viaggi", "1234"), so plain names like "Carta" or "Conto" never match ordinary card payments.
-        data.activeAccounts.filter { it.id != accountId }.firstOrNull { a ->
+        data.moneyAccounts.filter { it.id != accountId }.firstOrNull { a ->
             val words = a.name.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 3 }
             val distinctive = words.filter { it !in genericAccountWords }
             distinctive.isNotEmpty() && distinctive.sumOf { it.length } >= 4 &&
                 words.all { w -> Regex("(^|[^\\p{L}\\p{N}])${Regex.escape(w)}([^\\p{L}\\p{N}]|$)").containsMatchIn(d) }
         }?.let { return it.id }
         if (withdrawal.containsMatchIn(d) && l.amount < 0) {
-            return data.activeAccounts.filter { it.type == AccountType.CASH && it.id != accountId }.singleOrNull()?.id ?: -1
+            return data.moneyAccounts.filter { it.type == AccountType.CASH && it.id != accountId }.singleOrNull()?.id ?: -1
         }
         if (ownTransfer.containsMatchIn(d)) return -1
         return null

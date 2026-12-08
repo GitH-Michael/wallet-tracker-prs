@@ -101,7 +101,7 @@ fun StatementCheckContent(vm: AppViewModel, data: AppData, s: AppViewModel.Impor
                 Spacer(Modifier.height(10.dp))
                 Text(stringResource(R.string.check_account), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    data.activeAccounts.forEach { a ->
+                    data.moneyAccounts.forEach { a ->
                         FilterChip(selected = a.id == s.plan.accountId, onClick = { vm.setImportAccount(a.id) }, label = { Text(a.name) }, leadingIcon = { ColorDot(Color(a.color)) })
                     }
                 }

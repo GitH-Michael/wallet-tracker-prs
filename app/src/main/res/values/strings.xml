@@ -1169,4 +1169,26 @@
     <string name="link_search_hint">Search by store, category, description</string>
     <string name="country_anywhere">Anywhere</string>
     <string name="country_none_row">Anywhere (no country)</string>
+    <string name="type_crypto">Crypto</string>
+    <string name="err_transfer_crypto_both">A transfer can have a crypto account on one side only</string>
+    <string name="crypto_transfer_hint">The amount is in the other account\'s currency. Coin amounts don\'t change by themselves: update them on the crypto account.</string>
+    <string name="crypto_offer_coins">Update the coin amounts of %s?</string>
+    <string name="crypto_open_coins">Open coins</string>
+    <string name="crypto_not_now">Not now</string>
+    <string name="crypto_hint">Type how many coins you hold. The value counts in your balance in euro.</string>
+    <string name="crypto_coins">Coins</string>
+    <string name="crypto_add_coin">Add coin</string>
+    <string name="crypto_edit_coin">Edit coin</string>
+    <string name="crypto_symbol">Symbol (e.g. BTC)</string>
+    <string name="crypto_amount">Amount</string>
+    <string name="crypto_price_eur">Price in EUR (optional)</string>
+    <string name="crypto_price_eur_hint">Leave empty to download it</string>
+    <string name="crypto_no_price">No price yet</string>
+    <string name="crypto_price_typed">€%s, typed by you</string>
+    <string name="crypto_price_downloaded">€%1$s from %2$s, %3$s</string>
+    <string name="crypto_update_prices">Update prices</string>
+    <string name="crypto_prices_hint">Prices come from Kraken (CoinGecko if Kraken fails), only through Tor (Orbot).</string>
+    <string name="crypto_prices_done">Crypto prices updated</string>
+    <string name="crypto_prices_tor_failed">Crypto prices: Tor (Orbot) is not running</string>
+    <string name="crypto_prices_failed">Crypto prices could not be downloaded</string>
 </resources>

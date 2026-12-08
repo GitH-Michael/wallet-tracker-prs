@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.CurrencyBitcoin
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CreditCard
@@ -65,11 +66,17 @@ fun accountTypeIcon(type: AccountType): ImageVector = when (type) {
     AccountType.CASH -> Icons.Rounded.Payments
     AccountType.SAVINGS -> Icons.Rounded.Savings
     AccountType.OTHER -> Icons.Rounded.AccountBalanceWallet
+    AccountType.CRYPTO -> Icons.Rounded.CurrencyBitcoin
 }
 
 /** Round icon showing the account type in the account's colour; tap to choose another type. */
 @Composable
-fun AccountTypePicker(type: AccountType, color: Color, onChange: (AccountType) -> Unit) {
+fun AccountTypePicker(
+    type: AccountType,
+    color: Color,
+    types: List<AccountType> = AccountType.entries - AccountType.CRYPTO,
+    onChange: (AccountType) -> Unit,
+) {
     val ctx = LocalContext.current
     var open by remember { mutableStateOf(false) }
     Box {
@@ -77,7 +84,7 @@ fun AccountTypePicker(type: AccountType, color: Color, onChange: (AccountType) -
             IconBadge(accountTypeIcon(type), color, size = 44.dp)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            AccountType.entries.forEach { t ->
+            types.forEach { t ->
                 DropdownMenuItem(
                     text = { Text(accountTypeLabel(ctx, t)) },
                     leadingIcon = { Icon(accountTypeIcon(t), null) },

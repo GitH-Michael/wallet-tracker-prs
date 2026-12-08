@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import app.wallettracker.WalletApp
 import app.wallettracker.data.Account
 import app.wallettracker.data.RatesOnline
+import app.wallettracker.data.CryptoPrices
+import app.wallettracker.data.Holding
 import app.wallettracker.data.Reminders
 import app.wallettracker.domain.Translate
 import app.wallettracker.data.RatesFrequency
@@ -204,7 +206,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** The app account a file belongs to: the one chosen last time for the same file kind, else one in the file's currency. */
     private fun defaultAccount(st: Statement): Long? {
-        val accs = data.value.activeAccounts
+        val accs = data.value.moneyAccounts
         prefs.importAccount(st.source)?.takeIf { id -> accs.any { it.id == id } }?.let { return it }
         val cur = st.currency
         return (if (cur != null) accs.filter { it.currency == cur } else accs).let { l -> l.firstOrNull { it.type == AccountType.BANK } ?: l.firstOrNull() }?.id
@@ -361,8 +363,34 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             // Wait for the data, then update every currency in use (silently: no message if offline).
             val d = data.first { it.loaded }
             updateRatesOnline((d.rates.keys + d.missingRates).toList())
+            updateCryptoPrices()
         }
     }
+
+    enum class PricesResult { UPDATED, NOTHING_TO_UPDATE, TOR_DOWN, FAILED }
+
+    suspend fun updateCryptoPrices(): PricesResult {
+        val (priced, result) = priceCoins(data.value.holdings)
+        if (result == PricesResult.UPDATED) repo.updateHoldings(priced)
+        return result
+    }
+
+    suspend fun priceCoins(coins: List<Holding>): Pair<List<Holding>, PricesResult> = withContext(Dispatchers.IO) {
+        if (coins.none { !it.priceTyped }) return@withContext coins to PricesResult.NOTHING_TO_UPDATE
+        val quote = try {
+            CryptoPrices.quote()
+        } catch (e: RatesOnline.TorUnavailable) {
+            return@withContext coins to PricesResult.TOR_DOWN
+        } catch (e: Exception) {
+            return@withContext coins to PricesResult.FAILED
+        }
+        val priced = CryptoPrices.apply(coins, quote, System.currentTimeMillis())
+        priced to if (priced == coins) PricesResult.FAILED else PricesResult.UPDATED
+    }
+
+    fun saveCryptoAccount(a: Account, holdings: List<Holding>) = repo.saveCryptoAccount(a, holdings)
+
+    val offerCoinsFor = MutableStateFlow<Long?>(null)
 
     // ----- settings -----
     fun setTheme(theme: AppTheme) = prefs.setTheme(theme)

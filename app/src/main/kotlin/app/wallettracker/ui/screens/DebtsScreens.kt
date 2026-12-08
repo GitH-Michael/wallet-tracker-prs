@@ -314,10 +314,10 @@ private fun SettleDialog(
     val remaining = data.debtRemaining(d).takeIf { it > 0 } ?: d.amount
     // The account the money most likely went to: the shared purchase's, else the latest one in the debt's currency.
     val origin = d.originTxnId?.let { data.txnById[it] }
-    val defaultAcc = (origin?.accountId ?: origin?.splits?.maxByOrNull { it.amount }?.accountId)?.takeIf { id -> data.activeAccounts.any { it.id == id } }
+    val defaultAcc = (origin?.accountId ?: origin?.splits?.maxByOrNull { it.amount }?.accountId)?.takeIf { id -> data.moneyAccounts.any { it.id == id } }
         ?: data.transactions.firstOrNull { t -> t.accountId != null && data.accountById[t.accountId]?.let { !it.archived && it.currency == d.currency } == true }?.accountId
-        ?: data.activeAccounts.firstOrNull { it.currency == d.currency }?.id
-        ?: data.activeAccounts.firstOrNull()?.id
+        ?: data.moneyAccounts.firstOrNull { it.currency == d.currency }?.id
+        ?: data.moneyAccounts.firstOrNull()?.id
     var accountId by remember { mutableStateOf(defaultAcc) }
     val accCurrency = accountId?.let { data.accountById[it]?.currency } ?: d.currency
     // What's left, in the account's currency; empty (the user types it) when there's no rate to convert with.
@@ -351,7 +351,7 @@ private fun SettleDialog(
                 )
                 Text(stringResource(R.string.to_account), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    data.activeAccounts.forEach { a ->
+                    data.moneyAccounts.forEach { a ->
                         FilterChip(
                             selected = accountId == a.id,
                             onClick = {

@@ -1166,4 +1166,26 @@
     <string name="link_search_hint">Cerca per negozio, categoria, descrizione</string>
     <string name="country_anywhere">Ovunque</string>
     <string name="country_none_row">Ovunque (nessun paese)</string>
+    <string name="type_crypto">Cripto</string>
+    <string name="err_transfer_crypto_both">Un trasferimento può avere un conto cripto solo da un lato</string>
+    <string name="crypto_transfer_hint">L\'importo è nella valuta dell\'altro conto. Le quantità di monete non cambiano da sole: aggiornale sul conto cripto.</string>
+    <string name="crypto_offer_coins">Aggiornare le quantità di monete di %s?</string>
+    <string name="crypto_open_coins">Apri monete</string>
+    <string name="crypto_not_now">Non ora</string>
+    <string name="crypto_hint">Scrivi quante monete possiedi. Il valore conta nel saldo in euro.</string>
+    <string name="crypto_coins">Monete</string>
+    <string name="crypto_add_coin">Aggiungi moneta</string>
+    <string name="crypto_edit_coin">Modifica moneta</string>
+    <string name="crypto_symbol">Simbolo (es. BTC)</string>
+    <string name="crypto_amount">Quantità</string>
+    <string name="crypto_price_eur">Prezzo in EUR (facoltativo)</string>
+    <string name="crypto_price_eur_hint">Lascia vuoto per scaricarlo</string>
+    <string name="crypto_no_price">Ancora nessun prezzo</string>
+    <string name="crypto_price_typed">%s €, scritto da te</string>
+    <string name="crypto_price_downloaded">%1$s € da %2$s, %3$s</string>
+    <string name="crypto_update_prices">Aggiorna prezzi</string>
+    <string name="crypto_prices_hint">I prezzi arrivano da Kraken (CoinGecko se Kraken non risponde), solo tramite Tor (Orbot).</string>
+    <string name="crypto_prices_done">Prezzi cripto aggiornati</string>
+    <string name="crypto_prices_tor_failed">Prezzi cripto: Tor (Orbot) non è attivo</string>
+    <string name="crypto_prices_failed">Impossibile scaricare i prezzi cripto</string>
 </resources>

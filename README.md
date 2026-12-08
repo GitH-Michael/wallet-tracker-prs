@@ -14,7 +14,7 @@ All your accounts, any currency. No account, no ads, no tracking: your data neve
 
 - **No data collection, no telemetry, no analytics, no crash reports, no ads.** The app contains no tracking code and no Google or third-party libraries that phone home.
 - **No account and no cloud.** Everything is stored only on your phone. Android's cloud backup is switched off for this app: nothing is copied to Google Drive or anywhere else.
-- **Internet only for exchange rates**, and only when you ask (or on a schedule you choose): the official public rate files of the European Central Bank and, for currencies the ECB doesn't publish, the United Nations. Optionally through Tor (Orbot). Nothing about you is ever sent.
+- **Internet only for exchange rates**, and only when you ask (or on a schedule you choose): the official public rate files of the European Central Bank and, for currencies the ECB doesn't publish, the United Nations. Optionally through Tor (Orbot). With a crypto account, also public coin prices, only through Tor. Nothing about you is ever sent.
 - **Your backups are your files**: export them where you want, restore them when you want.
 - **Bank statements are read on the phone** and never sent anywhere.
 - Optional app lock (PIN / fingerprint), amounts hidden with one tap, and the app is hidden in the recent-apps view.
@@ -25,6 +25,7 @@ All the details are in [PRIVACY.md](PRIVACY.md).
 ## Features
 
 - **Accounts in any currency** (bank, card, cash, savings…), with totals converted to your main currency.
+- **Crypto accounts**: type how many coins you hold; their value in euro counts in your balance, with prices typed by you or downloaded through Tor. Buying or selling is a transfer from or to one of your accounts.
 - **Expenses, income and transfers**, split payments across accounts, places, notes, payment platforms (PayPal and similar).
 - **Categories and sub-categories**, fully editable, with names in Italian and English (an offline translator fills in the other language).
 - **Fees and refunds linked to a purchase**, including an automatic fee for cards that charge on foreign-currency payments.
@@ -111,4 +112,4 @@ The offline place data is built into the app (nothing is downloaded) with [tools
 
 ### In italiano
 
-Wallet Tracker è un'app Android **libera, open source e privata** per tenere traccia di spese ed entrate su tutti i tuoi conti, in qualsiasi valuta. **Nessun account, nessuna pubblicità, nessun tracciamento**: i dati restano solo sul telefono; internet serve solo per i tassi di cambio ufficiali (BCE e Nazioni Unite), quando lo chiedi tu, anche tramite Tor. Importa gli estratti conto di qualsiasi banca (CSV, Excel, OFX, QIF, CAMT.053, MT940). Scarica l'APK dalla pagina [Releases](../../releases); per aggiornare, installa il nuovo APK sopra il vecchio: i dati restano. Licenza GPL-3.0.
+Wallet Tracker è un'app Android **libera, open source e privata** per tenere traccia di spese ed entrate su tutti i tuoi conti, in qualsiasi valuta. **Nessun account, nessuna pubblicità, nessun tracciamento**: i dati restano solo sul telefono; internet serve solo per i tassi di cambio ufficiali (BCE e Nazioni Unite) e, con un conto cripto, i prezzi pubblici delle monete (solo tramite Tor), quando lo chiedi tu. Importa gli estratti conto di qualsiasi banca (CSV, Excel, OFX, QIF, CAMT.053, MT940). Scarica l'APK dalla pagina [Releases](../../releases); per aggiornare, installa il nuovo APK sopra il vecchio: i dati restano. Licenza GPL-3.0.

@@ -87,6 +87,7 @@ fun accountTypeLabel(ctx: Context, type: AccountType): String = ctx.getString(
         AccountType.CASH -> R.string.type_cash
         AccountType.SAVINGS -> R.string.type_savings
         AccountType.OTHER -> R.string.type_other
+        AccountType.CRYPTO -> R.string.type_crypto
     }
 )
 

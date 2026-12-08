@@ -161,6 +161,21 @@ fun AppNav(vm: AppViewModel) {
             vm.startTour(r)
         }
     }
+    val offerCoins by vm.offerCoinsFor.collectAsState()
+    offerCoins?.let { id ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { vm.offerCoinsFor.value = null },
+            text = { Text(stringResource(R.string.crypto_offer_coins, appData.accountById[id]?.name.orEmpty())) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { vm.offerCoinsFor.value = null; nav.navigate(Routes.account(id)) }) {
+                    Text(stringResource(R.string.crypto_open_coins))
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { vm.offerCoinsFor.value = null }) { Text(stringResource(R.string.crypto_not_now)) }
+            },
+        )
+    }
     val openGuide: (app.wallettracker.ui.screens.GuideAction) -> Unit = { a ->
         when (a) {
             app.wallettracker.ui.screens.GuideAction.TOUR -> { nav.popBackStack(Routes.HOME, inclusive = false); vm.startTour(Tours.HOME) }

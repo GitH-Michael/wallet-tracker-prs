@@ -12,7 +12,9 @@ Everything you enter (accounts, entries, categories, budgets, goals, people, cre
 
 ## What the app sends over the internet
 
-Only one thing: **exchange rates**, and only when you tap "Update rates from the internet" (Settings → Currencies) or turn on automatic updates (off by default). The app downloads public files and sends no data about you:
+Two things: **exchange rates** and, if you have a crypto account, **crypto prices**.
+
+Exchange rates are downloaded only when you tap "Update rates from the internet" (Settings → Currencies) or turn on automatic updates (off by default). The app downloads public files and sends no data about you:
 
 | What | From |
 |---|---|
@@ -20,6 +22,13 @@ Only one thing: **exchange rates**, and only when you tap "Update rates from the
 | Rates for currencies the ECB doesn't publish | `https://treasury.un.org/operationalrates/xsql2XML.php` (United Nations Treasury) |
 
 The requests carry a generic browser identifier ("Mozilla/5.0"), no cookies and no identifiers. Like any connection, they reveal your IP address to those two public institutions; to hide it, turn on **"Download through Tor (Orbot)"** in Settings → Currencies.
+
+**Crypto prices** (only if you have a crypto account, and only for coins whose price you didn't type yourself) are downloaded **only through Tor (Orbot)**, never directly, when you tap "Update prices" on the crypto account, "Update rates from the internet", or with the automatic rate updates. If Orbot isn't running, nothing is sent. The app asks for the public euro price of 8 coins at once (BTC, ETH, SOL, XMR, LINK, USDC, USDT, DAI), always the same list, so the request doesn't reveal which coins or how many you hold. No address or wallet is ever looked up.
+
+| What | From |
+|---|---|
+| Coin prices in euro | `https://api.kraken.com/0/public/Ticker` (Kraken) |
+| The same, if Kraken fails | `https://api.coingecko.com/api/v3/simple/price` (CoinGecko) |
 
 There is **no analytics, no telemetry, no crash reporting, no advertising** and no third-party library that contacts any server.
 
@@ -29,7 +38,7 @@ Tapping **Source code** in Settings → About opens the project's page in your o
 
 | Permission | Why |
 |---|---|
-| Internet | Only for the exchange-rate files above. |
+| Internet | Only for the exchange-rate files and crypto prices above. |
 | Biometric | Optional fingerprint / face unlock of the app lock. |
 | Notifications | Optional reminders for recurring bills and overdue credits/debts. |
 | Run at start-up | To re-arm those reminders after the phone restarts. |

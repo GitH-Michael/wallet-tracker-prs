@@ -314,9 +314,9 @@ fun EditTransactionScreen(
             debtId = t.debtId
         } else {
             // New entry: start from the account used most recently.
-            accountId = data.transactions.firstOrNull { it.accountId != null }?.accountId
-                ?.takeIf { id -> data.activeAccounts.any { it.id == id } }
-                ?: data.activeAccounts.firstOrNull()?.id
+            accountId = data.transactions.firstOrNull { it.accountId != null && it.accountId !in data.cryptoIds }?.accountId
+                ?.takeIf { id -> data.moneyAccounts.any { it.id == id } }
+                ?: data.moneyAccounts.firstOrNull()?.id
             country = vm.lastCountry()
             // During a trip, a new entry belongs to it (one tap removes it).
             if (presetTrip != null && data.tripById.containsKey(presetTrip)) { tripId = presetTrip; tripTouched = true }
@@ -336,13 +336,16 @@ fun EditTransactionScreen(
         val used = setOfNotNull(existing?.accountId, existing?.toAccountId) + (existing?.splits?.map { it.accountId } ?: emptyList())
         data.accounts.filter { !it.archived || it.id in used }
     }
+    val moneyTiles = remember(accounts) { accounts.filter { !it.isCrypto } }
     val categoryKind = if (kind == TxKind.INCOME) CategoryKind.INCOME else CategoryKind.EXPENSE
     val categories = remember(data, kind, existing) {
         data.categories.filter { it.kind == categoryKind && (!it.archived || it.id == existing?.categoryId) }
     }
-    val currency = (accountId ?: splitTexts.keys.firstOrNull())?.let { data.accountById[it]?.currency } ?: data.mainCurrency
+    val fromCrypto = kind == TxKind.TRANSFER && accountId in data.cryptoIds
+    val withCrypto = fromCrypto || (kind == TxKind.TRANSFER && toAccountId in data.cryptoIds)
+    val currency = (if (fromCrypto) toAccountId else accountId ?: splitTexts.keys.firstOrNull())?.let { data.accountById[it]?.currency } ?: data.mainCurrency
     val toCurrency = toAccountId?.let { data.accountById[it]?.currency }
-    val crossCurrency = kind == TxKind.TRANSFER && toCurrency != null && toCurrency != currency
+    val crossCurrency = kind == TxKind.TRANSFER && !withCrypto && toCurrency != null && toCurrency != currency
 
     // ----- validation -----
     // Splitting only makes sense for a payment (expense), not for money coming in.
@@ -371,12 +374,13 @@ fun EditTransactionScreen(
         showExtras && ((hasFee && (extraCents ?: 0L) <= 0L) || (hasRefund && (refundCents ?: 0L) <= 0L)) -> R.string.err_extra_amount
         kind != TxKind.TRANSFER && categoryId == null && link != app.wallettracker.data.LinkKind.FEE -> R.string.err_category
         kind != TxKind.TRANSFER && subsHere.isNotEmpty() && subsHere.none { it.id == subcategoryId } -> R.string.subcategory_required
-        kind != TxKind.TRANSFER && !splitting && accountId == null -> R.string.err_account
+        kind != TxKind.TRANSFER && !splitting && (accountId == null || accountId in data.cryptoIds) -> R.string.err_account
         splitting && parts.size == 1 && partsSum == amount -> R.string.split_one_account
         splitting && parts.size < 2 -> R.string.err_split_two
         splitting && partsSum != amount -> R.string.err_split_sum
         kind == TxKind.TRANSFER && (accountId == null || toAccountId == null) -> R.string.err_transfer_accounts
         kind == TxKind.TRANSFER && accountId == toAccountId -> R.string.err_transfer_same
+        kind == TxKind.TRANSFER && accountId in data.cryptoIds && toAccountId in data.cryptoIds -> R.string.err_transfer_crypto_both
         crossCurrency && (Money.parse(receivedText) ?: 0L) <= 0L -> R.string.err_received
         catSplitting && partRows.isEmpty() -> R.string.err_parts_none
         catSplitting && partRows.any { it.categoryId == null } -> R.string.err_category
@@ -414,7 +418,7 @@ fun EditTransactionScreen(
                 accountId = if (splitting) null else accountId,
                 toAccountId = if (isTransfer) toAccountId else null,
                 amountIn = if (crossCurrency) Money.parse(receivedText) else null,
-                fee = if (isTransfer) Money.parse(feeText) ?: 0L else 0L,
+                fee = if (isTransfer && !fromCrypto) Money.parse(feeText) ?: 0L else 0L,
                 note = note.trim(),
                 createdAt = existing?.createdAt ?: 0L,
                 splits = parts,
@@ -465,6 +469,7 @@ fun EditTransactionScreen(
             ),
         )
         if (children.isNotEmpty()) vm.saveTxnWithLinked(toSave, children) else vm.saveTxn(toSave)
+        if (withCrypto) vm.offerCoinsFor.value = listOfNotNull(toSave.accountId, toSave.toAccountId).firstOrNull { it in data.cryptoIds }
         onClose()
     }
 
@@ -574,7 +579,13 @@ fun EditTransactionScreen(
                     AccountTiles(accounts, accountId) { accountId = it }
                     FieldLabel(stringResource(R.string.transfer_to_title))
                     AccountTiles(accounts, toAccountId) { toAccountId = it }
-                    MoneyField(feeText, stringResource(R.string.fee), Money.symbol(currency)) { feeText = it }
+                    if (!fromCrypto) MoneyField(feeText, stringResource(R.string.fee), Money.symbol(currency)) { feeText = it }
+                    if (withCrypto) {
+                        Text(
+                            stringResource(R.string.crypto_transfer_hint),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     if (crossCurrency) {
                         MoneyField(receivedText, stringResource(R.string.received_amount), Money.symbol(toCurrency)) { receivedText = it }
                         val received = Money.parse(receivedText)
@@ -590,8 +601,8 @@ fun EditTransactionScreen(
                 } else {
                     FieldLabel(stringResource(if (kind == TxKind.INCOME) R.string.income_to_title else R.string.paid_with))
                     // Split between accounts (switched on in "Opzioni aggiuntive"): one amount per account, here.
-                    if (splitting) SplitEditor(accounts, splitTexts, amount ?: 0L, currency)
-                    else AccountTiles(accounts, accountId) { accountId = it }
+                    if (splitting) SplitEditor(moneyTiles, splitTexts, amount ?: 0L, currency)
+                    else AccountTiles(moneyTiles, accountId) { accountId = it }
                 }
 
                 FieldLabel(stringResource(R.string.date))

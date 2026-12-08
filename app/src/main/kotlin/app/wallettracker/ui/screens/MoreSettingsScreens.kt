@@ -202,7 +202,8 @@ fun CurrenciesScreen(vm: AppViewModel, onBack: () -> Unit) {
                             }
                             if (res.missing.isNotEmpty()) append(" · ").append(ctx.getString(R.string.rates_online_missing, res.missing.joinToString()))
                         }
-                        snackbar.showSnackbar(msg)
+                        val prices = vm.updateCryptoPrices()
+                        snackbar.showSnackbar(cryptoPricesMessage(ctx, prices)?.let { "$msg · $it" } ?: msg)
                     }
                 },
                 enabled = !fetching && list.isNotEmpty(),
@@ -378,7 +379,7 @@ fun RecurringScreen(vm: AppViewModel, onBack: () -> Unit) {
         val r = editing
         RecurringEditor(
             initial = r,
-            accounts = data.accounts.filter { !it.archived || it.id == r?.accountId || it.id == r?.toAccountId },
+            accounts = data.accounts.filter { !it.isCrypto && (!it.archived || it.id == r?.accountId || it.id == r?.toAccountId) },
             categories = data.categories,
             onSave = {
                 vm.saveRecurring(it)

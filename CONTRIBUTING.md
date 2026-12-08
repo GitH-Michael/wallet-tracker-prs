@@ -14,7 +14,7 @@ Open an issue with: what you did, what you expected, what happened, your Android
 ## The project's rules (please keep them)
 
 1. **No tracking, ever.** No analytics, telemetry, crash reporting, ads or remote configuration.
-2. **No new network access.** The only internet use is downloading public exchange-rate files when the user asks. Anything else must be discussed in an issue first.
+2. **No new network access.** The only internet use is downloading public exchange-rate files and, for crypto accounts, public coin prices (only through Tor), when the user asks. Anything else must be discussed in an issue first.
 3. **No Google Play Services, Firebase or proprietary libraries.** Keep dependencies to AndroidX/Compose and only what is really needed.
 4. **The user's data stays on the phone** and must survive updates: any change to the database needs a migration and a test that upgrades real-looking data without losing anything.
 5. **Italian and English texts** for every new string (`values/strings.xml` and `values-it/strings.xml`).

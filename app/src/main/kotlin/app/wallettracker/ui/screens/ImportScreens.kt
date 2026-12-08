@@ -239,7 +239,7 @@ fun ImportScreen(vm: AppViewModel, onBack: () -> Unit, onOpenInbox: () -> Unit, 
                     Spacer(Modifier.height(10.dp))
                     Text(stringResource(R.string.import_into_account), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        data.activeAccounts.forEach { a ->
+                        data.moneyAccounts.forEach { a ->
                             FilterChip(
                                 selected = a.id == s.plan.accountId, onClick = { vm.setImportAccount(a.id) },
                                 label = { Text(a.name) }, leadingIcon = { ColorDot(Color(a.color)) },
@@ -450,7 +450,7 @@ private fun LineEditorSheet(
                     style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    data.activeAccounts.filter { it.id != accountId }.forEach { a ->
+                    data.moneyAccounts.filter { it.id != accountId }.forEach { a ->
                         FilterChip(selected = counter == a.id, onClick = { counter = a.id }, label = { Text(a.name) }, leadingIcon = { ColorDot(Color(a.color)) })
                     }
                 }
