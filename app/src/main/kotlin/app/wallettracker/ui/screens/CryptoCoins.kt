@@ -59,7 +59,7 @@ private fun decimalOrNull(text: String): String? =
     text.trim().replace(',', '.').toBigDecimalOrNull()?.takeIf { it.signum() >= 0 }?.let { CryptoPrices.exact(it) }
 
 @Composable
-fun CryptoCoinsSection(vm: AppViewModel, coins: List<Holding>, onChange: (List<Holding>) -> Unit) {
+fun CryptoCoinsSection(vm: AppViewModel, coins: List<Holding>, onPriced: (List<Holding>) -> Unit = {}, onChange: (List<Holding>) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf<Holding?>(null) }
@@ -80,11 +80,14 @@ fun CryptoCoinsSection(vm: AppViewModel, coins: List<Holding>, onChange: (List<H
             scope.launch {
                 val (priced, result) = vm.priceCoins(coins)
                 fetching = false
-                if (result == AppViewModel.PricesResult.UPDATED) onChange(priced)
+                if (result == AppViewModel.PricesResult.UPDATED) {
+                    onChange(priced)
+                    onPriced(priced)
+                }
                 message = cryptoPricesMessage(ctx, result)
             }
         },
-        enabled = !fetching && coins.any { !it.priceTyped },
+        enabled = !fetching && coins.any { it.downloadable },
         shape = WShape.button,
         modifier = Modifier.fillMaxWidth().height(52.dp),
     ) {
@@ -114,6 +117,7 @@ private fun CoinRow(h: Holding, onClick: () -> Unit) {
             Text("${h.amount} ${h.symbol}", fontWeight = FontWeight.SemiBold)
             val day = Dates.short(Instant.ofEpochMilli(h.pricedAt).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay())
             val price = when {
+                h.priceEur == null && !h.inDownloadList -> stringResource(R.string.crypto_not_in_list)
                 h.priceEur == null -> stringResource(R.string.crypto_no_price)
                 h.priceTyped -> stringResource(R.string.crypto_price_typed, h.priceEur)
                 else -> stringResource(R.string.crypto_price_downloaded, h.priceEur, h.priceSource.orEmpty(), day)

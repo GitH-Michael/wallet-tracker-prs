@@ -376,7 +376,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     suspend fun priceCoins(coins: List<Holding>): Pair<List<Holding>, PricesResult> = withContext(Dispatchers.IO) {
-        if (coins.none { !it.priceTyped }) return@withContext coins to PricesResult.NOTHING_TO_UPDATE
+        if (coins.none { it.downloadable }) return@withContext coins to PricesResult.NOTHING_TO_UPDATE
         val quote = try {
             CryptoPrices.quote()
         } catch (e: RatesOnline.TorUnavailable) {
@@ -389,6 +389,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun saveCryptoAccount(a: Account, holdings: List<Holding>) = repo.saveCryptoAccount(a, holdings)
+
+    fun saveDownloadedPrices(accountId: Long, priced: List<Holding>) {
+        val stored = data.value.holdingsOf[accountId].orEmpty()
+        val updated = stored.mapNotNull { s ->
+            priced.firstOrNull { it.symbol == s.symbol && it.priceSource != null && !s.priceTyped }
+                ?.let { s.copy(priceEur = it.priceEur, pricedAt = it.pricedAt, priceSource = it.priceSource) }
+                ?.takeIf { it != s }
+        }
+        if (updated.isNotEmpty()) repo.updateHoldings(updated)
+    }
 
     val offerCoinsFor = MutableStateFlow<Long?>(null)
 

@@ -48,6 +48,8 @@ data class Holding(
     val priceSource: String? = null,
 ) {
     val priceTyped: Boolean get() = priceEur != null && priceSource == null
+    val inDownloadList: Boolean get() = symbol in CryptoPrices.coins
+    val downloadable: Boolean get() = !priceTyped && inDownloadList
 
     val valueCents: Long?
         get() {

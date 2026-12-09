@@ -744,7 +744,7 @@ fun EditTransactionScreen(
         val isRefund = hasRefund
         RefundSheet(
             currentText = if (isRefund) refundText else "", account = refundAccountId ?: accountId, day = refundDate ?: date, note = if (isRefund) refundNote else "",
-            accounts = accounts, purchase = amount ?: 0L, currency = currency,
+            accounts = moneyTiles, purchase = amount ?: 0L, currency = currency,
             onDismiss = { editRefund = false },
             onRemove = if (isRefund) ({ hasRefund = false; editRefund = false }) else null,
         ) { text, acc, day, who ->

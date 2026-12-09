@@ -1184,6 +1184,7 @@
     <string name="crypto_price_eur">Price in EUR (optional)</string>
     <string name="crypto_price_eur_hint">Leave empty to download it</string>
     <string name="crypto_no_price">No price yet</string>
+    <string name="crypto_not_in_list">Not in the download list: type its price</string>
     <string name="crypto_price_typed">€%s, typed by you</string>
     <string name="crypto_price_downloaded">€%1$s from %2$s, %3$s</string>
     <string name="crypto_update_prices">Update prices</string>

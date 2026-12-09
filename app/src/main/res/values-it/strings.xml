@@ -1181,6 +1181,7 @@
     <string name="crypto_price_eur">Prezzo in EUR (facoltativo)</string>
     <string name="crypto_price_eur_hint">Lascia vuoto per scaricarlo</string>
     <string name="crypto_no_price">Ancora nessun prezzo</string>
+    <string name="crypto_not_in_list">Non è nella lista dei download: scrivi il suo prezzo</string>
     <string name="crypto_price_typed">%s €, scritto da te</string>
     <string name="crypto_price_downloaded">%1$s € da %2$s, %3$s</string>
     <string name="crypto_update_prices">Aggiorna prezzi</string>

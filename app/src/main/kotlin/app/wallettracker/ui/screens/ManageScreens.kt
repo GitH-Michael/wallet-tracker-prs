@@ -181,14 +181,17 @@ fun AccountEditScreen(vm: AppViewModel, accountId: Long, onClose: () -> Unit) {
     val start = Money.parseSigned(startText)
     val currencyOk = Money.isValidCurrency(currency)
     // A currency without an exchange rate needs one, so the total balance stays correct.
-    val needsRate = currency != data.mainCurrency && currency !in data.rates
-    val ok = name.isNotBlank() && isCrypto || name.isNotBlank() && currencyOk && start != null && (!needsRate || parseRate(rateText) != null) && (feeText.isBlank() || feePct != null)
+    val rateCurrency = if (isCrypto) "EUR" else currency
+    val needsRate = rateCurrency != data.mainCurrency && rateCurrency !in data.rates
+    val rateOk = !needsRate || parseRate(rateText) != null
+    val ok = name.isNotBlank() && isCrypto && rateOk || name.isNotBlank() && currencyOk && start != null && rateOk && (feeText.isBlank() || feePct != null)
 
     fun save() {
         if (!ok) {
             showErrors = true
             return
         }
+        if (needsRate) parseRate(rateText)?.let { vm.setRate(rateCurrency, it) }
         if (isCrypto) {
             vm.saveCryptoAccount(
                 Account(
@@ -200,7 +203,6 @@ fun AccountEditScreen(vm: AppViewModel, accountId: Long, onClose: () -> Unit) {
             onClose()
             return
         }
-        if (needsRate) parseRate(rateText)?.let { vm.setRate(currency, it) }
         vm.saveAccount(
             Account(
                 id = existing?.id ?: 0, name = name.trim(), currency = currency.uppercase(), startBalance = start ?: 0L,
@@ -230,7 +232,7 @@ fun AccountEditScreen(vm: AppViewModel, accountId: Long, onClose: () -> Unit) {
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
         }
-        if (isCrypto) CryptoCoinsSection(vm, coins) { coins = it }
+        if (isCrypto) CryptoCoinsSection(vm, coins, onPriced = { priced -> existing?.let { vm.saveDownloadedPrices(it.id, priced) } }) { coins = it }
         if (!isCrypto) Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Label(stringResource(R.string.currency))
@@ -238,8 +240,8 @@ fun AccountEditScreen(vm: AppViewModel, accountId: Long, onClose: () -> Unit) {
             }
             CurrencyButton(currency) { pickCurrency = true }
         }
-        if (!isCrypto && needsRate) {
-            RateField(data.mainCurrency, currency, rateText, isError = showErrors && parseRate(rateText) == null) { rateText = it }
+        if (needsRate) {
+            RateField(data.mainCurrency, rateCurrency, rateText, isError = showErrors && parseRate(rateText) == null) { rateText = it }
         }
         if (!isCrypto) {
             Label(stringResource(R.string.starting_balance))
